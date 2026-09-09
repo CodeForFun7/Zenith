@@ -38,13 +38,6 @@ export const SystemStats: React.FC = () => {
       {/* Title */}
       <div className="flex items-center justify-between text-[10px] text-zinc-600 uppercase tracking-widest">
         <span>System</span>
-        <span
-          className={`text-[10px] ${
-            stats.status === 'Ready' ? 'text-zinc-400' : 'text-zinc-600'
-          }`}
-        >
-          {stats.status}
-        </span>
       </div>
 
       {/* GPU */}
@@ -72,11 +65,6 @@ export const SystemStats: React.FC = () => {
           pct={vramPercent}
         />
       )}
-
-      {/* Backend */}
-      <div className="pt-1 border-t border-zinc-900 text-[10px] text-zinc-700">
-        Backend: <span className="text-zinc-500">{stats.backend}</span>
-      </div>
     </div>
   );
 };

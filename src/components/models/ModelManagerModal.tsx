@@ -1,13 +1,37 @@
-import React from 'react';
-import { useModelStore } from '../../stores/model.store';
+import React, { useEffect } from 'react';
+import { useModelStore, InstallStep } from '../../stores/model.store';
 import { useUiStore } from '../../stores/ui.store';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { Download, Trash2, CheckCircle2, HardDrive } from 'lucide-react';
+import { Download, Trash2, CheckCircle2, HardDrive, AlertCircle, RefreshCw, Cpu } from 'lucide-react';
+
+const STEP_LABELS: Record<InstallStep, string> = {
+  idle: '',
+  installing_runtime: 'Installing Python 3.12…',
+  creating_env: 'Creating environment…',
+  downloading_weights: 'Downloading weights…',
+  done: 'Ready',
+  error: 'Error',
+};
+
+const StatusBadge: React.FC<{ label: string; ok: boolean }> = ({ label, ok }) => (
+  <span className={`inline-flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+    ok ? 'bg-zinc-900 border-zinc-700 text-zinc-400' : 'bg-zinc-950 border-zinc-800 text-zinc-700'
+  }`}>
+    <span className={`w-1 h-1 rounded-full ${ok ? 'bg-zinc-400' : 'bg-zinc-700'}`} />
+    {label}
+  </span>
+);
 
 export const ModelManagerModal: React.FC = () => {
-  const { models, downloadModel, deleteModel } = useModelStore();
+  const { models, downloadModel, deleteModel, refreshAllStatus, globalRuntimeInstalled } = useModelStore();
   const { isModelManagerModalOpen, setModelManagerModalOpen, addToast } = useUiStore();
+
+  useEffect(() => {
+    if (isModelManagerModalOpen) {
+      refreshAllStatus();
+    }
+  }, [isModelManagerModalOpen, refreshAllStatus]);
 
   const totalInstalledSize = models
     .filter((m) => m.isInstalled)
@@ -18,15 +42,29 @@ export const ModelManagerModal: React.FC = () => {
       isOpen={isModelManagerModalOpen}
       onClose={() => setModelManagerModalOpen(false)}
       title="Model Manager"
-      subtitle="Download and manage AI depth estimation weights"
+      subtitle="Download and manage AI depth estimation models"
       maxWidth="max-w-2xl"
     >
       <div className="space-y-4">
+        {/* Runtime Status */}
+        <div className={`flex items-center gap-3 p-3 rounded border ${
+          globalRuntimeInstalled ? 'bg-zinc-900 border-zinc-800' : 'bg-amber-950/20 border-amber-900/40'
+        }`}>
+          <Cpu size={14} className={globalRuntimeInstalled ? 'text-zinc-400' : 'text-amber-600'} />
+          <div className="flex-1">
+            <div className="text-xs font-medium text-zinc-300">Python 3.12 Runtime</div>
+            <div className="text-[10px] text-zinc-500 font-mono">
+              {globalRuntimeInstalled ? 'Installed — managed by Zenith' : 'Not installed — will be installed automatically when you download a model'}
+            </div>
+          </div>
+          {globalRuntimeInstalled && <CheckCircle2 size={14} className="text-zinc-400" />}
+        </div>
+
         {/* Storage Summary */}
         <div className="flex items-center justify-between p-3 rounded bg-zinc-900 border border-zinc-800">
           <div className="flex items-center gap-2 text-zinc-400">
             <HardDrive size={14} className="text-zinc-500" />
-            <span>Installed weights</span>
+            <span className="text-xs">Installed models</span>
           </div>
           <div className="font-mono text-xs text-zinc-300">
             {(totalInstalledSize / (1024 * 1024 * 1024)).toFixed(2)} GB
@@ -34,80 +72,114 @@ export const ModelManagerModal: React.FC = () => {
         </div>
 
         {/* Model Catalog */}
-        <div className="space-y-2">
-          {models.map((model) => (
-            <div
-              key={model.id}
-              className="p-3 rounded bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-4"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      model.isInstalled ? 'bg-zinc-300' : 'bg-zinc-700'
-                    }`}
-                  />
-                  <span className="font-semibold text-zinc-200 text-xs">{model.displayName}</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 border border-zinc-700">
-                    {model.sizeDisplay}
-                  </span>
-                </div>
-                <p className="text-[11px] text-zinc-500 mt-1.5 line-clamp-2">{model.description}</p>
-                <div className="flex items-center gap-3 mt-1.5 text-[10px] text-zinc-600 font-mono">
-                  <span>{model.recommendedHardware}</span>
-                  {model.supportsNormals && <span className="text-zinc-400">✓ Surface Normals</span>}
-                </div>
-              </div>
+        <div className="space-y-3">
+          {models.map((model) => {
+            const isActive = model.isDownloading;
+            const step = model.installProgress.step;
+            const hasError = step === 'error';
 
-              {/* Action */}
-              <div className="shrink-0 flex items-center gap-2">
-                {model.isInstalled ? (
-                  <>
-                    <span className="text-[11px] text-zinc-400 flex items-center gap-1 font-mono">
-                      <CheckCircle2 size={12} /> Ready
-                    </span>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      onClick={() => {
-                        deleteModel(model.id);
-                        addToast(`Removed ${model.displayName}`, 'info');
-                      }}
-                      title="Uninstall model weights"
-                      className="text-zinc-600 hover:text-rose-400"
-                    >
-                      <Trash2 size={12} />
-                    </Button>
-                  </>
-                ) : model.isDownloading ? (
-                  <div className="flex items-center gap-2 text-zinc-400 font-mono text-xs">
-                    <span className="w-3 h-3 border border-zinc-500 border-t-transparent rounded-full animate-spin" />
-                    <span>{model.downloadProgress}%</span>
+            return (
+              <div key={model.id} className="p-3 rounded bg-zinc-900 border border-zinc-800 space-y-3">
+                {/* Model header */}
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${model.isInstalled ? 'bg-zinc-300' : 'bg-zinc-700'}`} />
+                      <span className="font-semibold text-zinc-200 text-xs">{model.displayName}</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 border border-zinc-700">
+                        {model.sizeDisplay}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-500 mt-1 line-clamp-2">{model.description}</p>
+                    <div className="text-[10px] text-zinc-600 font-mono mt-1">{model.recommendedHardware}</div>
+
+                    {/* Install status badges */}
+                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                      <StatusBadge label="Runtime" ok={model.runtimeInstalled} />
+                      <StatusBadge label="Environment" ok={model.envInstalled} />
+                      <StatusBadge label="Weights" ok={model.weightsInstalled} />
+                      {model.supportsNormals && (
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded border bg-zinc-900 border-zinc-700 text-zinc-400">✓ Normals</span>
+                      )}
+                    </div>
                   </div>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={<Download size={12} />}
-                    onClick={async () => {
-                      addToast(`Downloading ${model.displayName}…`, 'info');
-                      await downloadModel(model.id);
-                      addToast(`${model.displayName} ready`, 'success');
-                    }}
-                  >
-                    Download
-                  </Button>
+
+                  {/* Action button */}
+                  <div className="shrink-0 flex items-center gap-2">
+                    {model.isInstalled && !isActive ? (
+                      <>
+                        <span className="text-[11px] text-zinc-400 flex items-center gap-1 font-mono">
+                          <CheckCircle2 size={12} /> Ready
+                        </span>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => { deleteModel(model.id); addToast(`Removed ${model.displayName}`, 'info'); }}
+                          className="text-zinc-600 hover:text-rose-400"
+                          title="Uninstall model"
+                        >
+                          <Trash2 size={12} />
+                        </Button>
+                      </>
+                    ) : isActive ? (
+                      <Button size="xs" variant="ghost" className="text-zinc-500">
+                        <span className="w-3 h-3 border border-zinc-500 border-t-transparent rounded-full animate-spin" />
+                      </Button>
+                    ) : hasError ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<RefreshCw size={12} />}
+                        onClick={() => downloadModel(model.id)}
+                        className="text-amber-500 hover:text-amber-400 border-amber-900"
+                      >
+                        Retry
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={<Download size={12} />}
+                        onClick={() => { addToast(`Installing ${model.displayName}…`, 'info'); downloadModel(model.id); }}
+                      >
+                        Download
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Progress bar */}
+                {isActive && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="text-zinc-400 font-mono">{model.installProgress.message || STEP_LABELS[step]}</span>
+                      <span className="text-zinc-500 font-mono tabular-nums">{model.installProgress.percent}%</span>
+                    </div>
+                    <div className="h-1 w-full bg-zinc-800 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-zinc-400 rounded-full transition-all duration-300"
+                        style={{ width: `${model.installProgress.percent}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Error message */}
+                {hasError && model.installError && (
+                  <div className="flex items-start gap-2 p-2 rounded bg-rose-950/30 border border-rose-900/40">
+                    <AlertCircle size={12} className="text-rose-500 shrink-0 mt-0.5" />
+                    <span className="text-[10px] text-rose-400 font-mono">{model.installError}</span>
+                  </div>
                 )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end pt-2">
-          <Button size="sm" onClick={() => setModelManagerModalOpen(false)}>
-            Done
-          </Button>
+        <div className="flex justify-between items-center pt-2 border-t border-zinc-800">
+          <p className="text-[10px] text-zinc-700 font-mono">Models are stored in Zenith's managed data directory</p>
+          <Button size="sm" onClick={() => setModelManagerModalOpen(false)}>Done</Button>
         </div>
       </div>
     </Modal>

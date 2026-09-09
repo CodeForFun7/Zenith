@@ -5,8 +5,11 @@ interface ViewerState {
   settings: ViewerSettings;
   resetCameraCounter: number;
   isFullscreen: boolean;
+  loadedFilePath: string | null;
+  loadedFileType: 'glb' | 'ply' | 'gltf' | null;
 
   // Actions
+  setLoadedFile: (path: string | null, type: 'glb' | 'ply' | 'gltf' | null) => void;
   setMode: (mode: ViewerMode) => void;
   toggleWireframe: () => void;
   toggleGrid: () => void;
@@ -49,6 +52,10 @@ export const useViewerStore = create<ViewerState>((set) => ({
   },
   resetCameraCounter: 0,
   isFullscreen: false,
+  loadedFilePath: null,
+  loadedFileType: null,
+
+  setLoadedFile: (loadedFilePath, loadedFileType) => set({ loadedFilePath, loadedFileType }),
 
   setMode: (mode) => {
     set((state) => ({

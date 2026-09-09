@@ -1,60 +1,74 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
-/**
- * Checks if the current runtime is inside Tauri desktop environment
- */
 export function isTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
+export async function startDragging(): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    const win = getCurrentWindow();
+    await win.startDragging();
+  } catch (e) {
+    // Ignored
+  }
+}
+
 export async function minimizeWindow(): Promise<void> {
-  if (isTauri()) {
-    try {
-      const win = getCurrentWindow();
-      await win.minimize();
-    } catch (e) {
-      console.warn('Tauri minimize failed:', e);
-    }
-  } else {
+  if (!isTauri()) {
     console.log('[Browser Fallback] Minimize window');
+    return;
+  }
+  try {
+    await invoke('minimize_window');
+    return;
+  } catch {
+    // Fall back to window API
+  }
+  try {
+    const win = getCurrentWindow();
+    await win.minimize();
+  } catch (e) {
+    console.warn('Tauri minimize failed:', e);
   }
 }
 
 export async function toggleMaximizeWindow(): Promise<void> {
-  if (isTauri()) {
-    try {
-      const win = getCurrentWindow();
-      await win.toggleMaximize();
-    } catch (e) {
-      console.warn('Tauri toggleMaximize failed:', e);
-    }
-  } else {
+  if (!isTauri()) {
     console.log('[Browser Fallback] Toggle maximize window');
+    return;
+  }
+  try {
+    await invoke('toggle_maximize_window');
+    return;
+  } catch {
+    // Fall back to window API
+  }
+  try {
+    const win = getCurrentWindow();
+    await win.toggleMaximize();
+  } catch (e) {
+    console.warn('Tauri toggleMaximize failed:', e);
   }
 }
 
 export async function closeWindow(): Promise<void> {
-  if (isTauri()) {
-    try {
-      const win = getCurrentWindow();
-      await win.close();
-    } catch (e) {
-      console.warn('Tauri close failed:', e);
-    }
-  } else {
+  if (!isTauri()) {
     console.log('[Browser Fallback] Close window');
+    return;
   }
-}
-
-export async function startDragging(): Promise<void> {
-  if (isTauri()) {
-    try {
-      const win = getCurrentWindow();
-      await win.startDragging();
-    } catch (e) {
-      // Ignored for non-draggable elements
-    }
+  try {
+    await invoke('close_window');
+    return;
+  } catch {
+    // Fall back to window API
+  }
+  try {
+    const win = getCurrentWindow();
+    await win.close();
+  } catch (e) {
+    console.warn('Tauri close failed:', e);
   }
 }
 

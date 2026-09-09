@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Minus, Square, X, FolderOpen, Save, FilePlus, Download, RefreshCw, Layers, Sliders, Info, Keyboard } from 'lucide-react';
+import { Minus, Square, X, FolderOpen, Save, FilePlus, Download, RefreshCw, Layers, Sliders, Info, Keyboard, Cpu, FolderTree } from 'lucide-react';
 import { minimizeWindow, toggleMaximizeWindow, closeWindow, startDragging } from '../../services/tauri.service';
 import { useUiStore } from '../../stores/ui.store';
 import { useViewerStore } from '../../stores/viewer.store';
@@ -16,9 +16,14 @@ export const TopBar: React.FC = () => {
     setShortcutsModalOpen,
     setAboutModalOpen,
     addToast,
+    setWorkspace,
+    setSplitOrientation,
+    setImagePreviewMode,
+    splitOrientation,
+    imagePreviewMode,
   } = useUiStore();
 
-  const { setMode, toggleGrid, toggleWireframe, resetCamera } = useViewerStore();
+  const { setMode, toggleGrid, resetCamera } = useViewerStore();
   const { clearAllImages, initializePresets } = useImageStore();
 
   // Close menus on outside click
@@ -47,11 +52,23 @@ export const TopBar: React.FC = () => {
 
   return (
     <header
+      data-tauri-drag-region
       className="h-9 w-full bg-zinc-950 border-b border-zinc-800 flex items-center justify-between select-none shrink-0 z-40 text-xs px-2"
       onMouseDown={(e) => {
-        if ((e.target as HTMLElement).tagName !== 'BUTTON' && (e.target as HTMLElement).tagName !== 'A') {
+        const target = e.target as HTMLElement;
+        if (target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) {
+          return;
+        }
+        if (e.button === 0) {
           startDragging();
         }
+      }}
+      onDoubleClick={(e) => {
+        const target = e.target as HTMLElement;
+        if (target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) {
+          return;
+        }
+        toggleMaximizeWindow();
       }}
     >
       {/* Left: Logo & Menus */}
@@ -105,6 +122,19 @@ export const TopBar: React.FC = () => {
                 </button>
                 <div className="h-px bg-zinc-800 my-1" />
                 <button
+                  onClick={() => { setWorkspace('generator'); setOpenMenu(null); }}
+                  className={menuItemClass}
+                >
+                  <Cpu size={13} className="text-zinc-500" /> New Generation
+                </button>
+                <button
+                  onClick={() => { setWorkspace('renderer'); setOpenMenu(null); }}
+                  className={menuItemClass}
+                >
+                  <FolderTree size={13} className="text-zinc-500" /> Open Renderer
+                </button>
+                <div className="h-px bg-zinc-800 my-1" />
+                <button
                   onClick={() => closeWindow()}
                   className="w-full text-left px-3 py-1.5 hover:bg-zinc-800 text-zinc-400 hover:text-rose-400 flex items-center gap-2 transition-colors"
                 >
@@ -154,11 +184,25 @@ export const TopBar: React.FC = () => {
                   Geo Splatting Mode
                 </button>
                 <div className="h-px bg-zinc-800 my-1" />
+                <button onClick={() => { setSplitOrientation('horizontal'); setOpenMenu(null); }} className={menuItemClass}>
+                  {splitOrientation === 'horizontal' ? '✓ Horizontal Split' : 'Horizontal Split'}
+                </button>
+                <button onClick={() => { setSplitOrientation('vertical'); setOpenMenu(null); }} className={menuItemClass}>
+                  {splitOrientation === 'vertical' ? '✓ Vertical Split' : 'Vertical Split'}
+                </button>
+                <div className="h-px bg-zinc-800 my-1" />
+                <button onClick={() => { setImagePreviewMode('original'); setOpenMenu(null); }} className={menuItemClass}>
+                  {imagePreviewMode === 'original' ? '✓ View Original Image' : 'View Original Image'}
+                </button>
+                <button onClick={() => { setImagePreviewMode('depth'); setOpenMenu(null); }} className={menuItemClass}>
+                  {imagePreviewMode === 'depth' ? '✓ View Depth Map' : 'View Depth Map'}
+                </button>
+                <button onClick={() => { setImagePreviewMode('split'); setOpenMenu(null); }} className={menuItemClass}>
+                  {imagePreviewMode === 'split' ? '✓ Split View' : 'Split View'}
+                </button>
+                <div className="h-px bg-zinc-800 my-1" />
                 <button onClick={() => { toggleGrid(); setOpenMenu(null); }} className={menuItemClass}>
                   Toggle Ground Grid
-                </button>
-                <button onClick={() => { toggleWireframe(); setOpenMenu(null); }} className={menuItemClass}>
-                  Toggle Wireframe
                 </button>
               </div>
             )}
@@ -196,25 +240,44 @@ export const TopBar: React.FC = () => {
       </div>
 
       {/* Right: Window Controls */}
-      <div className="flex items-center">
+      <div
+        className="flex items-center"
+        onMouseDown={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
         <button
-          onClick={minimizeWindow}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            minimizeWindow();
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
           title="Minimize"
-          className="h-9 w-10 flex items-center justify-center text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors"
+          className="h-9 w-10 flex items-center justify-center text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
         >
           <Minus size={12} />
         </button>
         <button
-          onClick={toggleMaximizeWindow}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleMaximizeWindow();
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
           title="Maximize / Restore"
-          className="h-9 w-10 flex items-center justify-center text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors"
+          className="h-9 w-10 flex items-center justify-center text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
         >
           <Square size={10} />
         </button>
         <button
-          onClick={closeWindow}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            closeWindow();
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
           title="Close"
-          className="h-9 w-10 flex items-center justify-center text-zinc-500 hover:text-white hover:bg-rose-700 transition-colors"
+          className="h-9 w-10 flex items-center justify-center text-zinc-500 hover:text-white hover:bg-rose-700 transition-colors cursor-pointer"
         >
           <X size={13} />
         </button>

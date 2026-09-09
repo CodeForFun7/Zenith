@@ -1,102 +1,55 @@
-import { ReconstructionModel } from '../types/model';
-import { callTauriCommand } from './tauri.service';
+import { ModelVariant } from '../types/model';
 
-export const INITIAL_MODELS: ReconstructionModel[] = [
+export const MODEL_MANIFESTS = [
   {
     id: 'depth-anything-v3',
     name: 'depth-anything-v3',
     displayName: 'Depth Anything V3',
     tagline: 'SOTA Foundation Monocular Depth',
-    selectedVariant: 'large',
-    availableVariants: ['small', 'large'],
+    selectedVariant: 'large' as ModelVariant,
+    availableVariants: ['small', 'large'] as ModelVariant[],
     sizeDisplay: '1.8 GB',
-    sizeBytes: 1.8 * 1024 * 1024 * 1024,
-    isInstalled: false,
-    accuracy: 'ultra',
-    architecture: 'vit',
-    description:
-      'Next-generation ViT foundation model optimized for complex aerial topography, dense ridge lines, and zero-shot depth boundary precision.',
+    expectedSizeBytes: 1.8 * 1024 * 1024 * 1024,
+    accuracy: 'ultra' as const,
+    architecture: 'vit' as const,
+    description: 'Next-generation ViT foundation model optimized for complex aerial topography, dense ridge lines, and zero-shot depth boundary precision.',
     recommendedHardware: 'NVIDIA RTX 3060+ (8GB+ VRAM)',
     supportsNormals: true,
+    huggingfaceRepo: 'LiheYoung/depth-anything-v3',
+    sha256: 'placeholder-sha256-v3',
   },
   {
     id: 'depth-anything-v2',
     name: 'depth-anything-v2',
     displayName: 'Depth Anything V2',
     tagline: 'High Robustness Generalist Depth',
-    selectedVariant: 'large',
-    availableVariants: ['small', 'base', 'large'],
+    selectedVariant: 'large' as ModelVariant,
+    availableVariants: ['small', 'base', 'large'] as ModelVariant[],
     sizeDisplay: '1.5 GB',
-    sizeBytes: 1.5 * 1024 * 1024 * 1024,
-    isInstalled: false,
-    accuracy: 'high',
-    architecture: 'vit',
-    description:
-      'Fast, highly stable depth estimation model capable of high-throughput batch satellite imagery processing with minimal artifacts.',
+    expectedSizeBytes: 1.5 * 1024 * 1024 * 1024,
+    accuracy: 'high' as const,
+    architecture: 'vit' as const,
+    description: 'Fast, highly stable depth estimation model capable of high-throughput batch satellite imagery processing with minimal artifacts.',
     recommendedHardware: 'CUDA 6GB VRAM or Apple Silicon',
     supportsNormals: false,
+    huggingfaceRepo: 'depth-anything/Depth-Anything-V2-Large',
+    sha256: 'placeholder-sha256-v2',
   },
   {
     id: 'depth-anything-finetuned',
     name: 'depth-anything-finetuned',
     displayName: 'Depth Anything Fine-Tuned',
     tagline: 'Fine-tuned on Geospatial & Aerial Orthophotos',
-    selectedVariant: 'large',
-    availableVariants: ['base', 'large'],
+    selectedVariant: 'large' as ModelVariant,
+    availableVariants: ['base', 'large'] as ModelVariant[],
     sizeDisplay: '2.1 GB',
-    sizeBytes: 2.1 * 1024 * 1024 * 1024,
-    isInstalled: false,
-    accuracy: 'ultra',
-    architecture: 'vit',
-    description:
-      'Specialized checkpoint fine-tuned on multispectral satellite imagery, European Space Agency Copernicus tiles, and USGS LiDAR elevation datasets.',
+    expectedSizeBytes: 2.1 * 1024 * 1024 * 1024,
+    accuracy: 'ultra' as const,
+    architecture: 'vit' as const,
+    description: 'Specialized checkpoint fine-tuned on multispectral satellite imagery, European Space Agency Copernicus tiles, and USGS LiDAR elevation datasets.',
     recommendedHardware: 'NVIDIA RTX 4070+ (12GB VRAM)',
     supportsNormals: true,
+    huggingfaceRepo: 'zenith-ai/depth-anything-finetuned',
+    sha256: 'placeholder-sha256-ft',
   },
 ];
-
-interface DownloadResult {
-  success: boolean;
-  message: string;
-}
-
-/**
- * Invokes the native Tauri `download_model` command which calls
- * `huggingface-cli download <repo>` in a subprocess.
- *
- * Progress is simulated on the JS side while the blocking download runs.
- * When the command returns, we mark the model installed (or show an error).
- */
-export async function downloadModelFromHub(
-  modelId: string,
-  onProgress: (progress: number) => void
-): Promise<{ success: boolean; message: string }> {
-  // Start a fake-progress ticker so the UI shows movement while the
-  // blocking Rust command runs in the background thread.
-  let simulatedProgress = 0;
-  const ticker = setInterval(() => {
-    simulatedProgress = Math.min(92, simulatedProgress + Math.random() * 5 + 2);
-    onProgress(Math.round(simulatedProgress));
-  }, 600);
-
-  try {
-    const result = await callTauriCommand<DownloadResult>('download_model', { modelId });
-    clearInterval(ticker);
-    onProgress(100);
-
-    if (result?.success) {
-      return { success: true, message: result.message };
-    } else {
-      return {
-        success: false,
-        message: result?.message ?? 'Download failed. Ensure huggingface-cli is installed.',
-      };
-    }
-  } catch (err: any) {
-    clearInterval(ticker);
-    return {
-      success: false,
-      message: `Download error: ${err?.message ?? String(err)}`,
-    };
-  }
-}

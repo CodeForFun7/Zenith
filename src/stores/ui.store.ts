@@ -27,6 +27,10 @@ interface UiState {
   isAboutModalOpen: boolean;
   toasts: ToastMessage[];
 
+  workspace: 'generator' | 'renderer';
+  splitOrientation: 'horizontal' | 'vertical';
+  imagePreviewMode: 'split' | 'original' | 'depth';
+
   // Actions
   setActiveTool: (tool: SidebarTool) => void;
   toggleBatchQueue: () => void;
@@ -41,6 +45,10 @@ interface UiState {
   setAboutModalOpen: (open: boolean) => void;
   addToast: (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
   removeToast: (id: string) => void;
+
+  setWorkspace: (w: 'generator' | 'renderer') => void;
+  setSplitOrientation: (o: 'horizontal' | 'vertical') => void;
+  setImagePreviewMode: (m: 'split' | 'original' | 'depth') => void;
 }
 
 export const useUiStore = create<UiState>((set, get) => ({
@@ -53,6 +61,10 @@ export const useUiStore = create<UiState>((set, get) => ({
   isShortcutsModalOpen: false,
   isAboutModalOpen: false,
   toasts: [],
+
+  workspace: 'generator',
+  splitOrientation: 'horizontal',
+  imagePreviewMode: 'split',
 
   setActiveTool: (tool) => {
     if (tool === 'model_manager') {
@@ -146,4 +158,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   removeToast: (id) => {
     set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
   },
+
+  setWorkspace: (w) => set({ workspace: w }),
+  setSplitOrientation: (o) => set({ splitOrientation: o }),
+  setImagePreviewMode: (m) => set({ imagePreviewMode: m }),
 }));

@@ -1,5 +1,7 @@
 import { SatelliteImage } from '../types/image';
 import { generateProceduralTerrain, extractElevationFromImage } from '../utils/geometry.utils';
+import { isTauri, callTauriCommand } from './tauri.service';
+import { convertFileSrc } from '@tauri-apps/api/core';
 
 /**
  * Creates high-resolution procedural satellite texture and matching depth map
@@ -195,6 +197,70 @@ export async function processImportedFile(file: File): Promise<SatelliteImage> {
     url,
     depthUrl,
     sizeBytes: file.size,
+    width: img.naturalWidth || 2048,
+    height: img.naturalHeight || 2048,
+    format: ext,
+    timestamp: Date.now(),
+    status: 'ready',
+    metadata: {
+      camera: 'Imported Optical Sensor',
+      gsdMeters: 5.0,
+      elevationRange: [100, 2400],
+      coordinates: '40°42\'46"N 74°00\'22"W',
+      captureDate: new Date().toISOString().split('T')[0],
+    },
+  };
+}
+
+export async function processImportedPath(filePath: string): Promise<SatelliteImage> {
+  const fileName = filePath.split(/[\\/]/).pop() || 'image.png';
+  const ext = (fileName.split('.').pop() || 'png').toLowerCase() as any;
+
+  let url: string = filePath;
+  if (isTauri()) {
+    try {
+      const dataUrl = await callTauriCommand<string>('read_image_data_url', { path: filePath });
+      if (dataUrl) {
+        url = dataUrl;
+      } else {
+        url = convertFileSrc(filePath);
+      }
+    } catch {
+      url = convertFileSrc(filePath);
+    }
+  }
+
+  const img = new Image();
+  img.src = url;
+
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error(`Failed to load image from path: ${fileName}`));
+  });
+
+  const elev = extractElevationFromImage(img, 256, 256);
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const imgData = ctx.createImageData(256, 256);
+
+  for (let i = 0; i < elev.data.length; i++) {
+    const val = Math.floor(elev.data[i] * 255);
+    imgData.data[i * 4] = val;
+    imgData.data[i * 4 + 1] = val;
+    imgData.data[i * 4 + 2] = val;
+    imgData.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  const depthUrl = canvas.toDataURL('image/png');
+
+  return {
+    id: `img-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+    name: fileName,
+    url,
+    depthUrl,
+    sizeBytes: 0,
     width: img.naturalWidth || 2048,
     height: img.naturalHeight || 2048,
     format: ext,

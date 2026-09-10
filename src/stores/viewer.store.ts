@@ -6,10 +6,10 @@ interface ViewerState {
   resetCameraCounter: number;
   isFullscreen: boolean;
   loadedFilePath: string | null;
-  loadedFileType: 'glb' | 'ply' | 'gltf' | null;
+  loadedFileType: 'obj' | 'glb' | 'ply' | null;
 
   // Actions
-  setLoadedFile: (path: string | null, type: 'glb' | 'ply' | 'gltf' | null) => void;
+  setLoadedFile: (path: string | null, type: 'obj' | 'glb' | 'ply' | null) => void;
   setMode: (mode: ViewerMode) => void;
   toggleWireframe: () => void;
   toggleGrid: () => void;

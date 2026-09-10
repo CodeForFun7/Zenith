@@ -1,18 +1,207 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js';
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { useViewerStore } from '../../stores/viewer.store';
+import { useRendererStore } from '../../stores/renderer.store';
 import { useImageStore } from '../../stores/image.store';
 import { useGenerationStore } from '../../stores/generation.store';
-import { generateProceduralTerrain } from '../../utils/geometry.utils';
+import { useUiStore } from '../../stores/ui.store';
+import { extractElevationFromImage, ElevationMap } from '../../utils/geometry.utils';
+import { callTauriCommand } from '../../services/tauri.service';
+
+const SUPPORTED_RENDERER_EXTENSIONS = new Set(['obj', 'glb', 'ply']);
+
+function autoCenterAndFit(object: THREE.Object3D, targetSize: number = 80) {
+  const box = new THREE.Box3().setFromObject(object);
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z);
+
+  if (maxDim > 0) {
+    const scale = targetSize / maxDim;
+    object.scale.setScalar(scale);
+    object.position.x = -center.x * scale;
+    object.position.z = -center.z * scale;
+    const scaledBox = new THREE.Box3().setFromObject(object);
+    object.position.y = -scaledBox.min.y;
+  }
+}
+
+function applyWireframeToModel(obj: THREE.Object3D, wireframe: boolean) {
+  obj.traverse((child) => {
+    if ((child as THREE.Mesh).isMesh) {
+      const mesh = child as THREE.Mesh;
+      if (Array.isArray(mesh.material)) {
+        mesh.material.forEach((m) => {
+          if ('wireframe' in m) (m as any).wireframe = wireframe;
+        });
+      } else if (mesh.material && 'wireframe' in mesh.material) {
+        (mesh.material as any).wireframe = wireframe;
+      }
+    }
+  });
+}
+
+function createRadialSplatTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.75)');
+    grad.addColorStop(0.7, 'rgba(255, 255, 255, 0.2)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
+
+function parseGaussianSplatPLY(buffer: ArrayBuffer): THREE.BufferGeometry {
+  const decoder = new TextDecoder('latin1');
+  const headerSlice = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 8192));
+  const headerText = decoder.decode(headerSlice);
+
+  const hasFdc = headerText.includes('f_dc_0');
+  const loader = new PLYLoader();
+
+  // If Gaussian Splat spherical harmonics properties exist, map them to custom attribute 'sh_color'
+  if (hasFdc) {
+    loader.setCustomPropertyNameMapping({
+      sh_color: ['f_dc_0', 'f_dc_1', 'f_dc_2'],
+    });
+  }
+
+  let geometry: THREE.BufferGeometry;
+  try {
+    geometry = loader.parse(buffer);
+  } catch (err) {
+    console.error('Error parsing PLY with PLYLoader:', err);
+    throw err;
+  }
+
+  // Process Spherical Harmonics -> RGB colors
+  const sh = geometry.attributes.sh_color;
+  if (sh && sh.count > 0 && (!geometry.attributes.color || geometry.attributes.color.count === 0)) {
+    const SH_C0 = 0.28209479177387814;
+    const count = sh.count;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const r = sh.getX(i) * SH_C0 + 0.5;
+      const g = sh.getY(i) * SH_C0 + 0.5;
+      const b = sh.getZ(i) * SH_C0 + 0.5;
+      colors[i * 3] = Math.max(0, Math.min(1, r));
+      colors[i * 3 + 1] = Math.max(0, Math.min(1, g));
+      colors[i * 3 + 2] = Math.max(0, Math.min(1, b));
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+
+  // If color exists, check for negative spherical harmonic values that might have been parsed directly
+  const col = geometry.attributes.color;
+  if (col && col.count > 0) {
+    let hasNegative = false;
+    const sampleLimit = Math.min(col.count, 200);
+    for (let i = 0; i < sampleLimit; i++) {
+      if (col.getX(i) < 0 || col.getY(i) < 0 || col.getZ(i) < 0) {
+        hasNegative = true;
+        break;
+      }
+    }
+    if (hasNegative) {
+      const SH_C0 = 0.28209479177387814;
+      const count = col.count;
+      const newColors = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        newColors[i * 3] = Math.max(0, Math.min(1, col.getX(i) * SH_C0 + 0.5));
+        newColors[i * 3 + 1] = Math.max(0, Math.min(1, col.getY(i) * SH_C0 + 0.5));
+        newColors[i * 3 + 2] = Math.max(0, Math.min(1, col.getZ(i) * SH_C0 + 0.5));
+      }
+      geometry.setAttribute('color', new THREE.BufferAttribute(newColors, 3));
+    }
+  }
+
+  // If no colors at all, generate smooth elevation gradient
+  if (!geometry.attributes.color && geometry.attributes.position) {
+    const pos = geometry.attributes.position;
+    const count = pos.count;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const y = pos.getY(i);
+      if (Number.isFinite(y)) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    const rangeY = maxY > minY ? maxY - minY : 1;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const normY = (pos.getY(i) - minY) / rangeY;
+      colors[i * 3] = 0.25 + normY * 0.65;
+      colors[i * 3 + 1] = 0.55 + Math.sin(normY * Math.PI) * 0.35;
+      colors[i * 3 + 2] = 0.95 - normY * 0.45;
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+
+  // Sanitize positions against any NaNs or Infinities
+  const pos = geometry.attributes.position;
+  if (pos) {
+    let hasInvalid = false;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        pos.setXYZ(i, 0, 0, 0);
+        hasInvalid = true;
+      }
+    }
+    if (hasInvalid) {
+      pos.needsUpdate = true;
+    }
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+  }
+
+  return geometry;
+}
+
+function createGaussianSplatObject(geometry: THREE.BufferGeometry, splatSize: number): THREE.Points {
+  const splatTexture = createRadialSplatTexture();
+  const material = new THREE.PointsMaterial({
+    size: (splatSize || 1.2) * 2.5,
+    map: splatTexture,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    vertexColors: true,
+    sizeAttenuation: true,
+  });
+
+  return new THREE.Points(geometry, material);
+}
 
 export const ThreeCanvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { settings, resetCameraCounter } = useViewerStore();
+  const { settings, resetCameraCounter, loadedFilePath } = useViewerStore();
+  const { selectedFilePath } = useRendererStore();
   const { images, selectedImageId } = useImageStore();
   const { result } = useGenerationStore();
+  const { workspace } = useUiStore();
 
-  const activeImage = images.find((i) => i.id === selectedImageId) || images[0];
+  const activeFilePath = loadedFilePath || selectedFilePath;
+  const activeImage = images.find((i) => i.id === selectedImageId);
 
   // Keep references to scene objects
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -27,8 +216,10 @@ export const ThreeCanvas: React.FC = () => {
   const baseMeshRef = useRef<THREE.Mesh | null>(null);
   const pointCloudRef = useRef<THREE.Points | null>(null);
   const splatsGroupRef = useRef<THREE.Group | null>(null);
+  const customModelRef = useRef<THREE.Object3D | null>(null);
 
-  // Texture references
+  // Texture and elevation references
+  const elevationMapRef = useRef<ElevationMap | null>(null);
   const textureRef = useRef<THREE.Texture | null>(null);
 
   // Initialize Scene, Camera, Renderer, Controls
@@ -131,32 +322,55 @@ export const ThreeCanvas: React.FC = () => {
     }
   }, [settings.showGrid, settings.enableLighting]);
 
-  // Load Satellite Image Texture
-  useEffect(() => {
-    if (!activeImage || !activeImage.url) return;
-
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const tex = new THREE.Texture(img);
-      tex.needsUpdate = true;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = THREE.ClampToEdgeWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
-      textureRef.current = tex;
-
-      // Force update geometry with new texture
-      rebuildGeometry();
-    };
-    img.src = activeImage.url;
-  }, [activeImage?.url]);
-
-  // Rebuild 3D Terrain, Point Cloud, and Splatting Geometry
-  const rebuildGeometry = () => {
+  // Clear all rendered objects from scene
+  const clearRenderedObjects = () => {
     const scene = sceneRef.current;
     if (!scene) return;
 
-    // Remove existing meshes
+    if (customModelRef.current) {
+      scene.remove(customModelRef.current);
+      customModelRef.current.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const mesh = child as THREE.Mesh;
+          mesh.geometry?.dispose();
+          if (Array.isArray(mesh.material)) {
+            mesh.material.forEach((m) => m.dispose());
+          } else {
+            mesh.material?.dispose();
+          }
+        }
+      });
+      customModelRef.current = null;
+    }
+
+    if (terrainMeshRef.current) {
+      scene.remove(terrainMeshRef.current);
+      terrainMeshRef.current.geometry.dispose();
+      terrainMeshRef.current = null;
+    }
+    if (baseMeshRef.current) {
+      scene.remove(baseMeshRef.current);
+      baseMeshRef.current.geometry.dispose();
+      baseMeshRef.current = null;
+    }
+    if (pointCloudRef.current) {
+      scene.remove(pointCloudRef.current);
+      pointCloudRef.current.geometry.dispose();
+      pointCloudRef.current = null;
+    }
+    if (splatsGroupRef.current) {
+      scene.remove(splatsGroupRef.current);
+      splatsGroupRef.current = null;
+    }
+  };
+
+  // Rebuild terrain geometry from cached elevation data and texture
+  const rebuildTerrainFromCache = () => {
+    const scene = sceneRef.current;
+    const elev = elevationMapRef.current;
+    if (!scene || !elev) return;
+
+    // Clean up previous terrain objects
     if (terrainMeshRef.current) {
       scene.remove(terrainMeshRef.current);
       terrainMeshRef.current.geometry.dispose();
@@ -177,10 +391,8 @@ export const ThreeCanvas: React.FC = () => {
       splatsGroupRef.current = null;
     }
 
-    const segments = 128;
+    const segments = elev.width;
     const size = 100;
-    const elev = generateProceduralTerrain(segments, segments, 'alpine');
-
     const reliefMult = settings.reliefScale * 14;
     const baseFloor = settings.stlBaseThickness;
 
@@ -205,7 +417,6 @@ export const ThreeCanvas: React.FC = () => {
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
 
-    // Material based on settings
     let material: THREE.Material;
     if (settings.terrainShading === 'textured' && textureRef.current) {
       material = new THREE.MeshStandardMaterial({
@@ -225,7 +436,6 @@ export const ThreeCanvas: React.FC = () => {
         wireframe: settings.showWireframe,
       });
     } else {
-      // Solid grey clay
       material = new THREE.MeshStandardMaterial({
         color: 0x9ca3af,
         wireframe: settings.showWireframe,
@@ -238,7 +448,7 @@ export const ThreeCanvas: React.FC = () => {
     terrainMesh.receiveShadow = true;
     terrainMeshRef.current = terrainMesh;
 
-    // 2. STL BASE FLOOR BOX
+    // 2. BASE FLOOR BOX
     const baseGeo = new THREE.BoxGeometry(size, baseFloor, size);
     baseGeo.translate(0, baseFloor / 2, 0);
     const baseMat = new THREE.MeshStandardMaterial({
@@ -285,11 +495,10 @@ export const ThreeCanvas: React.FC = () => {
     const pointCloud = new THREE.Points(ptGeo, ptMat);
     pointCloudRef.current = pointCloud;
 
-    // 4. GEO SPLATTING (GAUSSIAN SPLAT PARTICLES)
+    // 4. GEO SPLATTING
     const splatsGroup = new THREE.Group();
     const splatParticleCount = Math.floor(6000 * settings.splatDensity);
 
-    // Create a circular gaussian splat canvas texture
     const splatCanvas = document.createElement('canvas');
     splatCanvas.width = 64;
     splatCanvas.height = 64;
@@ -334,7 +543,6 @@ export const ThreeCanvas: React.FC = () => {
     splatsGroup.add(splatPoints);
     splatsGroupRef.current = splatsGroup;
 
-    // Attach active mode to scene
     if (settings.mode === 'terrain') {
       scene.add(terrainMesh);
       scene.add(baseMesh);
@@ -345,9 +553,179 @@ export const ThreeCanvas: React.FC = () => {
     }
   };
 
-  // Re-run whenever settings change
+  // Main file and model loading effect
   useEffect(() => {
-    rebuildGeometry();
+    let isCancelled = false;
+
+    const loadTarget = async () => {
+      const scene = sceneRef.current;
+      if (!scene) return;
+
+      const fileExt = activeFilePath ? activeFilePath.split('.').pop()?.toLowerCase() ?? '' : '';
+
+      // In Renderer workspace: strictly support only .obj, .glb, and .ply
+      if (workspace === 'renderer' || activeFilePath) {
+        if (!activeFilePath || !SUPPORTED_RENDERER_EXTENSIONS.has(fileExt)) {
+          clearRenderedObjects();
+          elevationMapRef.current = null;
+          textureRef.current = null;
+          return;
+        }
+
+        clearRenderedObjects();
+        elevationMapRef.current = null;
+        textureRef.current = null;
+
+        try {
+          const bytes = await callTauriCommand<number[]>('read_file_binary', { path: activeFilePath });
+          if (!bytes || isCancelled) return;
+          const uint8 = new Uint8Array(bytes);
+          const buffer = uint8.buffer.slice(uint8.byteOffset, uint8.byteOffset + uint8.byteLength);
+
+          let loadedObject: THREE.Object3D | null = null;
+
+          if (fileExt === 'obj') {
+            // .obj: 3D mesh via OBJLoader
+            const loader = new OBJLoader();
+            const text = new TextDecoder().decode(uint8);
+            const obj = loader.parse(text);
+            obj.traverse((child) => {
+              if ((child as THREE.Mesh).isMesh) {
+                const mesh = child as THREE.Mesh;
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                mesh.material = new THREE.MeshStandardMaterial({
+                  color: 0x9ca3af,
+                  roughness: 0.6,
+                  metalness: 0.1,
+                  wireframe: settings.showWireframe,
+                });
+              }
+            });
+            loadedObject = obj;
+          } else if (fileExt === 'glb') {
+            // .glb: Point cloud / glTF asset via GLTFLoader + appropriate geometry renderer
+            const loader = new GLTFLoader();
+            await new Promise<void>((resolve, reject) => {
+              loader.parse(
+                buffer,
+                '',
+                (gltf) => {
+                  gltf.scene.traverse((child) => {
+                    if ((child as THREE.Points).isPoints) {
+                      const pts = child as THREE.Points;
+                      pts.material = new THREE.PointsMaterial({
+                        size: settings.pointSize,
+                        vertexColors: Boolean(pts.geometry.attributes.color),
+                        color: pts.geometry.attributes.color ? 0xffffff : 0x38bdf8,
+                        sizeAttenuation: true,
+                      });
+                    } else if ((child as THREE.Mesh).isMesh) {
+                      const mesh = child as THREE.Mesh;
+                      mesh.castShadow = true;
+                      mesh.receiveShadow = true;
+                      if (mesh.material) {
+                        if (Array.isArray(mesh.material)) {
+                          mesh.material.forEach((m) => {
+                            if ('wireframe' in m) (m as any).wireframe = settings.showWireframe;
+                          });
+                        } else if ('wireframe' in mesh.material) {
+                          (mesh.material as any).wireframe = settings.showWireframe;
+                        }
+                      }
+                    }
+                  });
+                  loadedObject = gltf.scene;
+                  resolve();
+                },
+                reject
+              );
+            });
+          } else if (fileExt === 'ply') {
+            // .ply: Gaussian Splat via Gaussian Splat renderer
+            const splatGeometry = parseGaussianSplatPLY(buffer);
+            const splatPoints = createGaussianSplatObject(splatGeometry, settings.splatSize);
+            loadedObject = splatPoints;
+          }
+
+          if (loadedObject && !isCancelled) {
+            autoCenterAndFit(loadedObject, 80);
+            applyWireframeToModel(loadedObject, settings.showWireframe);
+            scene.add(loadedObject);
+            customModelRef.current = loadedObject;
+
+            if (controlsRef.current) {
+              controlsRef.current.target.set(0, 30, 0);
+              controlsRef.current.update();
+            }
+          }
+        } catch (err) {
+          console.error(`Failed to load ${fileExt.toUpperCase()} file:`, err);
+        }
+        return;
+      }
+
+      // Generator workspace fallback (when viewing imported satellite images)
+      if (activeImage) {
+        const imageUrl = activeImage.depthUrl || activeImage.url;
+        if (imageUrl) {
+          clearRenderedObjects();
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            if (isCancelled) return;
+            const tex = new THREE.Texture(img);
+            tex.needsUpdate = true;
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.wrapS = THREE.ClampToEdgeWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            textureRef.current = tex;
+
+            const elev = extractElevationFromImage(img, 128, 128);
+            elevationMapRef.current = elev;
+            rebuildTerrainFromCache();
+          };
+          img.src = imageUrl;
+          return;
+        }
+      }
+
+      // Clear everything if no file/image
+      clearRenderedObjects();
+      elevationMapRef.current = null;
+      textureRef.current = null;
+    };
+
+    loadTarget();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeFilePath, activeImage?.url, activeImage?.depthUrl, result?.id, workspace]);
+
+  // Update wireframe on custom 3D model
+  useEffect(() => {
+    if (customModelRef.current) {
+      applyWireframeToModel(customModelRef.current, settings.showWireframe);
+    }
+  }, [settings.showWireframe]);
+
+  // Update Gaussian Splat size in realtime
+  useEffect(() => {
+    if (customModelRef.current && (customModelRef.current as THREE.Points).isPoints) {
+      const pts = customModelRef.current as THREE.Points;
+      if (pts.material instanceof THREE.PointsMaterial) {
+        pts.material.size = (settings.splatSize || 1.2) * 2.5;
+        pts.material.needsUpdate = true;
+      }
+    }
+  }, [settings.splatSize]);
+
+  // Re-run terrain rebuild whenever terrain settings change
+  useEffect(() => {
+    if (elevationMapRef.current) {
+      rebuildTerrainFromCache();
+    }
   }, [
     settings.mode,
     settings.reliefScale,
@@ -360,7 +738,6 @@ export const ThreeCanvas: React.FC = () => {
     settings.pointColorMode,
     settings.splatSize,
     settings.splatDensity,
-    result?.id,
   ]);
 
   return (

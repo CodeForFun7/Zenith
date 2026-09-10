@@ -33,11 +33,7 @@ export const ImageGallery: React.FC = () => {
   };
 
   return (
-    <div
-      className={`flex items-center gap-2 px-3 bg-zinc-950 border-b border-zinc-800 shrink-0 select-none ${
-        viewMode === 'preview' ? 'py-1.5 overflow-x-auto' : 'py-1 flex-wrap'
-      }`}
-    >
+    <div className="flex items-center gap-2 px-3 py-1.5 bg-zinc-950 border-b border-zinc-800 shrink-0 select-none overflow-x-auto overflow-y-hidden">
       <input
         id="image-upload-input"
         type="file"
@@ -65,7 +61,7 @@ export const ImageGallery: React.FC = () => {
       <div className="w-px h-4 bg-zinc-800 shrink-0" />
 
       {/* Image Cards */}
-      <div className={`flex items-center gap-1.5 ${viewMode === 'name' ? 'flex-wrap' : ''}`}>
+      <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
         {images.map((img) => (
           <ImageCard
             key={img.id}

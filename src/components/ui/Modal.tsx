@@ -36,7 +36,7 @@ export const Modal: React.FC<ModalProps> = ({
         className={`w-full ${maxWidth} bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[85vh]`}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 bg-zinc-950">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 bg-zinc-900">
           <div>
             <h3 className="text-sm font-semibold text-zinc-100 tracking-wide">{title}</h3>
             {subtitle && <p className="text-[11px] text-zinc-500 mt-0.5">{subtitle}</p>}

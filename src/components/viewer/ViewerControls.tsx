@@ -1,9 +1,11 @@
 import React from 'react';
 import { useViewerStore } from '../../stores/viewer.store';
+import { useUiStore } from '../../stores/ui.store';
 import { RotateCcw, Grid, Box, Maximize, Minimize } from 'lucide-react';
 
 export const ViewerControls: React.FC = () => {
   const { settings, resetCamera, toggleGrid, toggleWireframe, isFullscreen, toggleFullscreen } = useViewerStore();
+  const { workspace } = useUiStore();
 
   const btnBase = 'p-1.5 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors';
   const btnActive = 'p-1.5 rounded text-zinc-200 bg-zinc-800 transition-colors';
@@ -27,10 +29,14 @@ export const ViewerControls: React.FC = () => {
           </button>
         </>
       )}
-      {divider}
-      <button onClick={toggleFullscreen} title="Toggle Fullscreen (F)" className={btnBase}>
-        {isFullscreen ? <Minimize size={13} /> : <Maximize size={13} />}
-      </button>
+      {workspace !== 'renderer' && (
+        <>
+          {divider}
+          <button onClick={toggleFullscreen} title="Toggle Fullscreen (F)" className={btnBase}>
+            {isFullscreen ? <Minimize size={13} /> : <Maximize size={13} />}
+          </button>
+        </>
+      )}
     </div>
   );
 };

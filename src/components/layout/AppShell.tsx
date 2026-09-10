@@ -31,13 +31,13 @@ export const AppShell: React.FC = () => {
       else if (e.key === 'g' || e.key === 'G') toggleGrid();
       else if (e.key === 'w' || e.key === 'W') toggleWireframe();
       else if (e.key === 'l' || e.key === 'L') toggleLighting();
-      else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+      else if ((e.key === 'f' || e.key === 'F') && workspace !== 'renderer') toggleFullscreen();
       else if (e.key === '?' || (e.ctrlKey && e.key === '/')) setShortcutsModalOpen(true);
       else if (e.ctrlKey && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); setExportModalOpen(true); }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [startGeneration, resetCamera, toggleGrid, toggleWireframe, toggleLighting, toggleFullscreen, setShortcutsModalOpen, setExportModalOpen]);
+  }, [startGeneration, resetCamera, toggleGrid, toggleWireframe, toggleLighting, toggleFullscreen, setShortcutsModalOpen, setExportModalOpen, workspace]);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden font-sans select-none">

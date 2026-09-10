@@ -1,7 +1,6 @@
 import React from 'react';
 import { ModelList } from '../models/ModelList';
 import { SystemStats } from '../system/SystemStats';
-import { FileLoaderPanel } from '../generation/FileLoaderPanel';
 import { HistoryPanel } from '../generation/HistoryPanel';
 
 export const Sidebar: React.FC = () => {
@@ -15,9 +14,6 @@ export const Sidebar: React.FC = () => {
           </div>
           <ModelList />
         </div>
-
-        {/* FILES Section */}
-        <FileLoaderPanel />
 
         {/* HISTORY Section */}
         <HistoryPanel />

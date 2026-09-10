@@ -44,7 +44,10 @@ pub fn run() {
             read_directory_tree,
             open_folder_dialog,
             open_file_dialog,
+            open_files_dialog,
             open_save_folder_dialog,
+            read_image_data_url,
+            read_file_binary,
             // Export
             export_files,
             export_file,

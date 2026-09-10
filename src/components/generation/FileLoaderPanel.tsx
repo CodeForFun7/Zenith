@@ -13,18 +13,18 @@ export const FileLoaderPanel: React.FC = () => {
     try {
       // Invoke Tauri file dialog for 3D files
       const path = await callTauriCommand<string | null>('open_file_dialog', {
-        filters: [{ name: '3D Files', extensions: ['glb', 'gltf', 'ply'] }]
+        filters: [{ name: '3D Files', extensions: ['obj', 'glb', 'ply'] }]
       });
       if (!path) return;
 
-      const ext = path.split('.').pop()?.toLowerCase() as 'glb' | 'gltf' | 'ply' | undefined;
-      if (!ext || !['glb', 'gltf', 'ply'].includes(ext)) {
+      const ext = path.split('.').pop()?.toLowerCase() as 'obj' | 'glb' | 'ply' | undefined;
+      if (!ext || !['obj', 'glb', 'ply'].includes(ext)) {
         addToast('Unsupported file type', 'error');
         return;
       }
 
-      setLoadedFile(path, ext === 'gltf' ? 'gltf' : ext);
-      if (ext === 'ply') setMode('pointcloud');
+      setLoadedFile(path, ext);
+      if (ext === 'ply') setMode('geosplatting');
       else setMode('terrain');
 
       addToast(`Loaded ${path.split(/[\\/]/).pop()}`, 'success');

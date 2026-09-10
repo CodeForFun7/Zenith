@@ -33,16 +33,29 @@ export const useImageStore = create<ImageState>((set, get) => ({
     if (current.length === 0) {
       set({
         images: [...PRESET_IMAGES],
-        selectedImageId: PRESET_IMAGES[0].id,
+        selectedImageId: null,
       });
     }
   },
 
   addImage: (image) => {
-    set((state) => ({
-      images: [image, ...state.images],
-      selectedImageId: image.id,
-    }));
+    set((state) => {
+      const existingIndex = state.images.findIndex(
+        (img) =>
+          img.name.toLowerCase().trim() === image.name.toLowerCase().trim() ||
+          (img.url && image.url && img.url === image.url)
+      );
+      if (existingIndex !== -1) {
+        // Image already exists: select existing without duplicating
+        return {
+          selectedImageId: state.images[existingIndex].id,
+        };
+      }
+      return {
+        images: [image, ...state.images],
+        selectedImageId: image.id,
+      };
+    });
   },
 
   removeImage: (id) => {

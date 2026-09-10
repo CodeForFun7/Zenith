@@ -192,6 +192,101 @@ function createGaussianSplatObject(geometry: THREE.BufferGeometry, splatSize: nu
   return new THREE.Points(geometry, material);
 }
 
+function sampleTextureToVertexColors(geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[]): boolean {
+  const mat = Array.isArray(material) ? material[0] : material;
+  const map = (mat as any)?.map;
+  const image = map?.image;
+  const uv = geometry.attributes.uv;
+  const pos = geometry.attributes.position;
+
+  if (!uv || !image || !image.width || !image.height) {
+    return false;
+  }
+
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    ctx.drawImage(image, 0, 0);
+    const imgData = ctx.getImageData(0, 0, image.width, image.height).data;
+
+    const count = pos.count;
+    const colors = new Float32Array(count * 3);
+
+    for (let i = 0; i < count; i++) {
+      let u = uv.getX(i);
+      let v = uv.getY(i);
+      u = ((u % 1) + 1) % 1;
+      v = 1 - (((v % 1) + 1) % 1);
+
+      const px = Math.min(Math.floor(u * image.width), image.width - 1);
+      const py = Math.min(Math.floor(v * image.height), image.height - 1);
+      const idx = (py * image.width + px) * 4;
+
+      colors[i * 3] = imgData[idx] / 255;
+      colors[i * 3 + 1] = imgData[idx + 1] / 255;
+      colors[i * 3 + 2] = imgData[idx + 2] / 255;
+    }
+
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function convertMeshToPointCloud(mesh: THREE.Mesh, pointSize: number): THREE.Points {
+  const geometry = mesh.geometry.clone();
+
+  // If no vertex colors, try sampling material texture map
+  let hasColors = Boolean(geometry.attributes.color);
+  if (!hasColors && mesh.material) {
+    hasColors = sampleTextureToVertexColors(geometry, mesh.material);
+  }
+
+  // If still no colors, generate elevation colors based on Y coordinate
+  if (!hasColors && geometry.attributes.position) {
+    const pos = geometry.attributes.position;
+    const count = pos.count;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const y = pos.getY(i);
+      if (Number.isFinite(y)) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    const rangeY = maxY > minY ? maxY - minY : 1;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const normY = (pos.getY(i) - minY) / rangeY;
+      colors[i * 3] = 0.2 + normY * 0.7;
+      colors[i * 3 + 1] = 0.5 + Math.sin(normY * Math.PI) * 0.4;
+      colors[i * 3 + 2] = 0.9 - normY * 0.4;
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    hasColors = true;
+  }
+
+  const mat = new THREE.PointsMaterial({
+    size: (pointSize || 0.8) * 0.15,
+    vertexColors: hasColors,
+    color: hasColors ? 0xffffff : 0x38bdf8,
+    sizeAttenuation: true,
+  });
+
+  const points = new THREE.Points(geometry, mat);
+  mesh.getWorldPosition(points.position);
+  mesh.getWorldQuaternion(points.quaternion);
+  mesh.getWorldScale(points.scale);
+
+  return points;
+}
+
+
 export const ThreeCanvas: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const { settings, resetCameraCounter, loadedFilePath } = useViewerStore();
@@ -604,38 +699,34 @@ export const ThreeCanvas: React.FC = () => {
             });
             loadedObject = obj;
           } else if (fileExt === 'glb') {
-            // .glb: Point cloud / glTF asset via GLTFLoader + appropriate geometry renderer
+            // .glb: Rendered strictly as Point Cloud in the 3D viewport
             const loader = new GLTFLoader();
             await new Promise<void>((resolve, reject) => {
               loader.parse(
                 buffer,
                 '',
                 (gltf) => {
+                  const pointsGroup = new THREE.Group();
+
                   gltf.scene.traverse((child) => {
                     if ((child as THREE.Points).isPoints) {
                       const pts = child as THREE.Points;
+                      const hasColors = Boolean(pts.geometry.attributes.color);
                       pts.material = new THREE.PointsMaterial({
-                        size: settings.pointSize,
-                        vertexColors: Boolean(pts.geometry.attributes.color),
-                        color: pts.geometry.attributes.color ? 0xffffff : 0x38bdf8,
+                        size: (settings.pointSize || 0.8) * 0.15,
+                        vertexColors: hasColors,
+                        color: hasColors ? 0xffffff : 0x38bdf8,
                         sizeAttenuation: true,
                       });
+                      pointsGroup.add(pts.clone());
                     } else if ((child as THREE.Mesh).isMesh) {
                       const mesh = child as THREE.Mesh;
-                      mesh.castShadow = true;
-                      mesh.receiveShadow = true;
-                      if (mesh.material) {
-                        if (Array.isArray(mesh.material)) {
-                          mesh.material.forEach((m) => {
-                            if ('wireframe' in m) (m as any).wireframe = settings.showWireframe;
-                          });
-                        } else if ('wireframe' in mesh.material) {
-                          (mesh.material as any).wireframe = settings.showWireframe;
-                        }
-                      }
+                      const points = convertMeshToPointCloud(mesh, settings.pointSize);
+                      pointsGroup.add(points);
                     }
                   });
-                  loadedObject = gltf.scene;
+
+                  loadedObject = pointsGroup.children.length > 0 ? pointsGroup : gltf.scene;
                   resolve();
                 },
                 reject
@@ -710,16 +801,36 @@ export const ThreeCanvas: React.FC = () => {
     }
   }, [settings.showWireframe]);
 
+  // Update Point Cloud size in realtime on custom models
+  useEffect(() => {
+    if (customModelRef.current) {
+      customModelRef.current.traverse((child) => {
+        if ((child as THREE.Points).isPoints) {
+          const pts = child as THREE.Points;
+          if (pts.material instanceof THREE.PointsMaterial && !pts.material.map) {
+            pts.material.size = (settings.pointSize || 0.8) * 0.15;
+            pts.material.needsUpdate = true;
+          }
+        }
+      });
+    }
+  }, [settings.pointSize]);
+
   // Update Gaussian Splat size in realtime
   useEffect(() => {
-    if (customModelRef.current && (customModelRef.current as THREE.Points).isPoints) {
-      const pts = customModelRef.current as THREE.Points;
-      if (pts.material instanceof THREE.PointsMaterial) {
-        pts.material.size = (settings.splatSize || 1.2) * 2.5;
-        pts.material.needsUpdate = true;
-      }
+    if (customModelRef.current) {
+      customModelRef.current.traverse((child) => {
+        if ((child as THREE.Points).isPoints) {
+          const pts = child as THREE.Points;
+          if (pts.material instanceof THREE.PointsMaterial && pts.material.map) {
+            pts.material.size = (settings.splatSize || 1.2) * 2.5;
+            pts.material.needsUpdate = true;
+          }
+        }
+      });
     }
   }, [settings.splatSize]);
+
 
   // Re-run terrain rebuild whenever terrain settings change
   useEffect(() => {

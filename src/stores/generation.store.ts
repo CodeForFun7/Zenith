@@ -26,14 +26,14 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
   result: null,
   error: null,
   params: {
-    modelId: 'depth-anything-v3',
-    variant: 'large',
+    modelId: 'depth-anything-v2',
+    variant: 'vitg',
     resolution: 2048,
     meshDensity: 'high',
     elevationScale: 2.5,
     smoothness: 0.5,
     generatePointCloud: true,
-    generateGaussianSplats: true,
+    generateGaussianSplats: false,
   },
 
   setParams: (partial) => {
@@ -45,7 +45,7 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
     const activeImage = images.find((i) => i.id === selectedImageId) || images[0];
 
     if (!activeImage) {
-      set({ error: 'Please import or select a satellite image before generating.' });
+      set({ error: 'Please import or select an image before generating.' });
       return;
     }
 
@@ -53,33 +53,30 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
     const model = models.find((m) => m.id === selectedModelId);
 
     if (model && !model.isInstalled) {
-      set({ error: `Model "${model.displayName}" is not installed yet. Please download it first.` });
+      set({ error: `Model "${model.displayName}" is not installed. Please download it first.` });
       return;
     }
 
     set({
       status: 'initializing',
       currentStageLabel: 'Preparing pipeline...',
-      progress: 5,
+      progress: 3,
       error: null,
+      result: null,
     });
 
     try {
       const currentParams = {
         ...get().params,
         modelId: selectedModelId,
-        variant: model?.selectedVariant || 'large',
+        variant: model?.selectedVariant || 'vitg',
       };
 
       const result = await runGenerationPipeline(
         activeImage,
         currentParams,
         (stage, label, progress) => {
-          set({
-            status: stage,
-            currentStageLabel: label,
-            progress,
-          });
+          set({ status: stage, currentStageLabel: label, progress });
         }
       );
 
@@ -93,12 +90,16 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
       set({
         status: 'failed',
         currentStageLabel: 'Generation Failed',
-        error: err?.message || 'An error occurred during reconstruction.',
+        error: err?.message || 'An error occurred during generation.',
       });
     }
   },
 
   cancelGeneration: () => {
+    // Notify Tauri to cancel the running inference
+    import('../services/tauri.service').then(({ callTauriCommand }) => {
+      callTauriCommand('cancel_inference').catch(() => {});
+    });
     set({
       status: 'idle',
       currentStageLabel: 'Cancelled',

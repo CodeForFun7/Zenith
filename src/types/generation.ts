@@ -35,7 +35,22 @@ export interface GenerationResult {
   modelId: string;
   durationSeconds: number;
   timestamp: number;
+
+  /** URL/path of the depth map PNG shown in the DepthMapViewer */
   depthMapUrl: string;
+
+  /** Absolute filesystem path to depth.png */
+  depthPngPath: string;
+
+  /** Absolute filesystem path to terrain.ply */
+  plyPath: string;
+
+  /** Absolute filesystem path to terrain.glb */
+  glbPath: string;
+
+  /** Output directory containing all generated assets */
+  outputDir: string;
+
   meshVertexCount: number;
   meshFaceCount: number;
   pointCount: number;

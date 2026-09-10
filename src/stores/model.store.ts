@@ -17,7 +17,11 @@ export interface ModelInstallProgress {
   step: InstallStep;
   message: string;
   percent: number;
+  downloadedStr?: string;
+  downloadedBytes?: number;
+  totalBytes?: number;
 }
+
 
 export interface ExtendedModel extends ReconstructionModel {
   installProgress: ModelInstallProgress;
@@ -68,8 +72,9 @@ interface ModelState {
 
 export const useModelStore = create<ModelState>((set, get) => ({
   models: MODEL_MANIFESTS.map(manifestToModel),
-  selectedModelId: 'depth-anything-v3',
+  selectedModelId: 'depth-anything-v2',
   globalRuntimeInstalled: false,
+
 
   selectModel: (id) => set({ selectedModelId: id }),
 
@@ -105,7 +110,15 @@ export const useModelStore = create<ModelState>((set, get) => ({
     const manifest = MODEL_MANIFESTS.find((m) => m.id === id);
     if (!manifest) return;
 
-    const setProgress = (step: InstallStep, message: string, percent: number, error?: string) => {
+    const setProgress = (
+      step: InstallStep,
+      message: string,
+      percent: number,
+      error?: string,
+      downloadedStr?: string,
+      downloadedBytes?: number,
+      totalBytes?: number
+    ) => {
       set((state) => ({
         models: state.models.map((m) =>
           m.id === id
@@ -113,7 +126,15 @@ export const useModelStore = create<ModelState>((set, get) => ({
                 ...m,
                 isDownloading: step !== 'done' && step !== 'error' && step !== 'idle',
                 downloadProgress: percent,
-                installProgress: { step, message, percent },
+                downloadedStr: downloadedStr,
+                installProgress: {
+                  step,
+                  message,
+                  percent,
+                  downloadedStr,
+                  downloadedBytes,
+                  totalBytes,
+                },
                 installError: error ?? null,
                 isInstalled: step === 'done',
               }
@@ -147,12 +168,20 @@ export const useModelStore = create<ModelState>((set, get) => ({
     }
 
     // Step 3: Download model weights
-    setProgress('downloading_weights', 'Downloading model weights…', 40);
+    setProgress('downloading_weights', 'Connecting to download server…', 1);
     const weightsResult = await downloadModelWeights(
       id,
       manifest.huggingfaceRepo,
       (evt: ModelProgressEvent) => {
-        setProgress('downloading_weights', evt.message, Math.round(40 + evt.percent * 0.6));
+        setProgress(
+          'downloading_weights',
+          evt.message || 'Downloading…',
+          Math.max(1, evt.percent),
+          undefined,
+          evt.downloadedStr,
+          evt.downloadedBytes,
+          evt.totalBytes
+        );
       },
       manifest.sha256
     );
@@ -161,6 +190,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
       setProgress('error', weightsResult.message, 0, weightsResult.message);
       return;
     }
+
 
     setProgress('done', 'Model ready!', 100);
     set((state) => ({

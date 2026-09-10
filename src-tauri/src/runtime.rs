@@ -20,11 +20,23 @@ pub fn zenith_data_dir(app: &AppHandle) -> PathBuf {
 /// Returns the path to the managed Python executable
 pub fn python_exe(app: &AppHandle) -> PathBuf {
     let base = zenith_data_dir(app).join("runtime").join("python");
-    if cfg!(target_os = "windows") {
+    let primary = if cfg!(target_os = "windows") {
         base.join("python.exe")
     } else {
         base.join("bin").join("python3")
+    };
+    if primary.exists() {
+        return primary;
     }
+    let nested = if cfg!(target_os = "windows") {
+        base.join("python").join("python.exe")
+    } else {
+        base.join("python").join("bin").join("python3")
+    };
+    if nested.exists() {
+        return nested;
+    }
+    primary
 }
 
 #[tauri::command]
@@ -68,8 +80,6 @@ pub fn get_zenith_data_dir(app: AppHandle) -> String {
 /// Emits progress events: zenith://runtime-progress
 #[tauri::command]
 pub async fn install_runtime(app: AppHandle) -> Result<String, String> {
-    use tauri::Emitter;
-
     let data_dir = zenith_data_dir(&app);
     let runtime_dir = data_dir.join("runtime").join("python");
 
@@ -81,18 +91,30 @@ pub async fn install_runtime(app: AppHandle) -> Result<String, String> {
 
     emit_runtime_progress(&app, "downloading", "Downloading Python 3.12 runtime...", 5);
 
-    // Determine the python-build-standalone download URL
     let (url, archive_name) = python_download_url();
     let cache_dir = data_dir.join("cache");
     std::fs::create_dir_all(&cache_dir).map_err(|e| e.to_string())?;
     let archive_path = cache_dir.join(&archive_name);
 
-    // Download
     emit_runtime_progress(&app, "downloading", "Fetching Python archive...", 10);
-    download_file(&url, &archive_path).map_err(|e| format!("Download failed: {}", e))?;
+
+    // Run blocking HTTP download off the async thread
+    let url_clone = url.clone();
+    let archive_path_clone = archive_path.clone();
+    tokio::task::spawn_blocking(move || download_file(&url_clone, &archive_path_clone))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+        .map_err(|e| format!("Download failed: {}", e))?;
 
     emit_runtime_progress(&app, "extracting", "Extracting Python runtime...", 50);
-    extract_archive(&archive_path, &runtime_dir).map_err(|e| format!("Extraction failed: {}", e))?;
+
+    // Run blocking tar extraction off the async thread
+    let archive_path_clone2 = archive_path.clone();
+    let runtime_dir_clone = runtime_dir.clone();
+    tokio::task::spawn_blocking(move || extract_archive(&archive_path_clone2, &runtime_dir_clone))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+        .map_err(|e| format!("Extraction failed: {}", e))?;
 
     emit_runtime_progress(&app, "complete", "Python 3.12 runtime installed.", 100);
     Ok("Python 3.12 runtime installed successfully.".to_string())
@@ -141,5 +163,26 @@ fn extract_archive(archive_path: &Path, dest: &Path) -> Result<(), String> {
     let file = std::fs::File::open(archive_path).map_err(|e| e.to_string())?;
     let gz = flate2::read::GzDecoder::new(file);
     let mut tar = tar::Archive::new(gz);
-    tar.unpack(dest).map_err(|e| e.to_string())
+    tar.unpack(dest).map_err(|e| e.to_string())?;
+
+    // If python-build-standalone extracted into dest/python/, flatten it up to dest/
+    let nested = dest.join("python");
+    let nested_exe = if cfg!(target_os = "windows") {
+        nested.join("python.exe")
+    } else {
+        nested.join("bin").join("python3")
+    };
+    if nested_exe.exists() {
+        if let Ok(entries) = std::fs::read_dir(&nested) {
+            for entry in entries.flatten() {
+                let target = dest.join(entry.file_name());
+                if !target.exists() {
+                    let _ = std::fs::rename(entry.path(), target);
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(&nested);
+    }
+    Ok(())
 }
+

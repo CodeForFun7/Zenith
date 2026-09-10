@@ -26,6 +26,7 @@ export const ViewerTabs: React.FC = () => {
     selectFile(file.path);
     setLoadedFile(file.path, file.type);
     if (file.type === 'ply') setMode('geosplatting');
+    else if (file.type === 'glb') setMode('pointcloud');
     else setMode('terrain');
   };
 
@@ -42,6 +43,7 @@ export const ViewerTabs: React.FC = () => {
         selectFile(next.path);
         setLoadedFile(next.path, next.type);
         if (next.type === 'ply') setMode('geosplatting');
+        else if (next.type === 'glb') setMode('pointcloud');
         else setMode('terrain');
       } else {
         selectFile(null);
@@ -49,6 +51,7 @@ export const ViewerTabs: React.FC = () => {
       }
     }
   };
+
 
   return (
     <div className="h-9 px-2 bg-zinc-950 border-b border-zinc-800 flex items-center justify-between shrink-0 select-none text-xs overflow-x-auto">

@@ -45,9 +45,10 @@ const VIEWER_TYPES: Record<string, 'obj' | 'glb' | 'ply'> = {
 
 const VIEWER_MODES: Record<string, 'terrain' | 'pointcloud' | 'geosplatting'> = {
   obj: 'terrain',
-  glb: 'terrain',
+  glb: 'pointcloud',
   ply: 'geosplatting',
 };
+
 
 const FileItem: React.FC<{ entry: FileEntry; depth: number }> = ({ entry, depth }) => {
   const { selectedFilePath, selectFile, openFile } = useRendererStore();

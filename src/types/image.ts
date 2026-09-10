@@ -2,6 +2,8 @@ export interface SatelliteImage {
   id: string;
   name: string;
   url: string;
+  /** Absolute filesystem path — required for real inference, absent for preset/data-URL images */
+  path?: string;
   depthUrl?: string;
   sizeBytes: number;
   width: number;

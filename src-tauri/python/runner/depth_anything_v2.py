@@ -1,5 +1,12 @@
-"""Depth Anything V2 adapter — placeholder, ready for implementation."""
+"""
+Depth Anything V2 legacy adapter - delegates to inference.pipeline.
+
+This file is kept for backward-compatibility with the ModelRunner dispatch
+system. For the actual ViT-G implementation see inference/depth_anything_v2.py.
+"""
 from typing import Callable, Optional
+import os
+import sys
 
 
 class BaseModelAdapter:
@@ -9,38 +16,42 @@ class BaseModelAdapter:
         self,
         input_path: str,
         output_path: str,
-        variant: str = "large",
+        variant: str = "vitg",
         progress_fn: Optional[Callable] = None,
     ) -> None:
-        """Run inference on the input image and write output to output_path."""
         raise NotImplementedError(
-            f"{self.__class__.__name__}.run() is not yet implemented. "
-            "Provide the model implementation to enable inference."
+            f"{self.__class__.__name__}.run() is not yet implemented."
         )
 
 
 class DepthAnythingV2Adapter(BaseModelAdapter):
     """
-    Depth Anything V2 inference adapter.
-
-    Requirements: gradio_imageslider, gradio, matplotlib, opencv-python, torch, torchvision
-
-    Implementation placeholder — fill in the run() method with actual V2 inference code.
-    The method should:
-    1. Load the model weights from the Zenith models directory.
-    2. Run depth estimation on the input image.
-    3. Save the depth map + any auxiliary outputs to output_path.
-    4. Emit progress via progress_fn({"step": ..., "message": ..., "percent": ...}).
+    Depth Anything V2 ViT-G adapter.
+    Delegates to inference.pipeline.run_pipeline.
     """
 
     def run(
         self,
         input_path: str,
         output_path: str,
-        variant: str = "large",
+        variant: str = "vitg",
         progress_fn: Optional[Callable] = None,
     ) -> None:
-        raise NotImplementedError(
-            "Depth Anything V2 inference is not yet implemented. "
-            "Provide the V2 implementation in depth_anything_v2.py."
+        runner_dir = os.path.dirname(os.path.abspath(__file__))
+        python_dir = os.path.dirname(runner_dir)
+        if python_dir not in sys.path:
+            sys.path.insert(0, python_dir)
+
+        weights_path = os.environ.get("ZENITH_WEIGHTS_PATH", "")
+
+        def _progress(step, message, percent):
+            if progress_fn:
+                progress_fn(step, message, percent)
+
+        from inference.pipeline import run_pipeline
+        run_pipeline(
+            input_path=input_path,
+            output_dir=output_path,
+            weights_path=weights_path,
+            progress_fn=_progress,
         )

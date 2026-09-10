@@ -1,9 +1,31 @@
 import { GenerationParams, GenerationResult, PipelineStage } from '../types/generation';
 import { SatelliteImage } from '../types/image';
+import { callTauriCommand, isTauri } from './tauri.service';
+import { listen } from '@tauri-apps/api/event';
 
 export interface ProgressCallback {
   (stage: PipelineStage, label: string, progress: number): void;
 }
+
+// Maps Python progress step slugs to pipeline stage labels
+const STEP_TO_STAGE: Record<string, { stage: PipelineStage; label: string }> = {
+  starting:              { stage: 'initializing',          label: 'Starting inference...' },
+  loading:               { stage: 'initializing',          label: 'Initialising...' },
+  loading_model:         { stage: 'loading_weights',       label: 'Loading Depth Anything V2 ViT-G...' },
+  loading_weights:       { stage: 'loading_weights',       label: 'Loading checkpoint weights...' },
+  cuda_detected:         { stage: 'loading_weights',       label: 'GPU detected — moving model to CUDA...' },
+  mps_detected:          { stage: 'loading_weights',       label: 'Apple Silicon GPU detected...' },
+  cpu_mode:              { stage: 'loading_weights',       label: 'Running on CPU (may be slow)...' },
+  loading_image:         { stage: 'preprocessing_images',  label: 'Loading input image...' },
+  estimating_depth:      { stage: 'estimating_depth',      label: 'Running depth estimation (ViT-G)...' },
+  depth_done:            { stage: 'estimating_depth',      label: 'Depth estimation complete' },
+  saving_depth:          { stage: 'estimating_depth',      label: 'Saving depth map...' },
+  generating_pointcloud: { stage: 'generating_pointcloud', label: 'Generating point cloud (terrain.ply)...' },
+  pointcloud_done:       { stage: 'generating_pointcloud', label: 'Point cloud saved' },
+  generating_mesh:       { stage: 'generating_mesh',       label: 'Generating 3D mesh (terrain.glb)...' },
+  mesh_done:             { stage: 'generating_mesh',       label: 'GLB mesh saved' },
+  complete:              { stage: 'finalizing',            label: 'Pipeline complete' },
+};
 
 export async function runGenerationPipeline(
   image: SatelliteImage,
@@ -12,14 +34,97 @@ export async function runGenerationPipeline(
 ): Promise<GenerationResult> {
   const startTime = Date.now();
 
+  if (!isTauri()) {
+    // Development fallback — simulate stages
+    return _simulatePipeline(image, params, onProgress, startTime);
+  }
+
+  // Derive a timestamped output directory inside Zenith's data dir
+  const zenithDataDir = await callTauriCommand<string>('get_zenith_data_dir');
+  if (!zenithDataDir) throw new Error('Could not determine Zenith data directory.');
+
+  const genId = `gen-${Date.now()}`;
+  const outputDir = `${zenithDataDir}/outputs/${genId}`;
+
+  // The image must have a filesystem path for real inference
+  const inputPath = (image as any).path || image.url;
+  if (!inputPath) throw new Error('Image has no filesystem path. Please import a local file.');
+
+  let unlistenProgress: (() => void) | null = null;
+
+  try {
+    unlistenProgress = await listen<{ step: string; message: string; percent: number }>(
+      'zenith://inference-progress',
+      (event) => {
+        const { step, message, percent } = event.payload;
+        const mapped = STEP_TO_STAGE[step];
+        if (mapped) {
+          onProgress(mapped.stage, mapped.label, percent);
+        } else {
+          // Pass through unmapped steps with message as-is
+          onProgress('estimating_depth', message, percent);
+        }
+      }
+    );
+
+    onProgress('initializing', 'Preparing pipeline...', 3);
+
+    // Call the Tauri run_inference command
+    const raw = await callTauriCommand<any>('run_inference', {
+      modelId:   params.modelId,
+      inputPath,
+      outputDir,
+      variant:   params.variant,
+    });
+
+    if (!raw || !raw.success) {
+      throw new Error(raw?.error || 'Inference returned a failure result.');
+    }
+
+    const durationSeconds = (Date.now() - startTime) / 1000;
+    onProgress('completed', 'Reconstruction Complete', 100);
+
+    return {
+      id:              genId,
+      imageId:         image.id,
+      modelId:         params.modelId,
+      durationSeconds: parseFloat(durationSeconds.toFixed(1)),
+      timestamp:       Date.now(),
+      depthMapUrl:     raw.depth_path ? `asset:///${encodeURIComponent(raw.depth_path)}` : '',
+      depthPngPath:    raw.depth_path  ?? '',
+      plyPath:         raw.ply_path    ?? '',
+      glbPath:         raw.glb_path    ?? '',
+      outputDir:       raw.output_dir  ?? outputDir,
+      meshVertexCount: 0,
+      meshFaceCount:   0,
+      pointCount:      0,
+      splatCount:      0,
+      elevationRange:  [0, 1],
+      stlBaseThickness: 3.5,
+      stlMaxRelief:    4.0,
+    };
+  } finally {
+    if (unlistenProgress) unlistenProgress();
+  }
+}
+
+// ------------------------------------------------------------------ //
+// Development / non-Tauri simulation
+// ------------------------------------------------------------------ //
+async function _simulatePipeline(
+  image: SatelliteImage,
+  params: GenerationParams,
+  onProgress: ProgressCallback,
+  startTime: number
+): Promise<GenerationResult> {
   const stages: { stage: PipelineStage; label: string; durationMs: number; targetProgress: number }[] = [
-    { stage: 'initializing', label: 'Allocating GPU memory buffers...', durationMs: 400, targetProgress: 15 },
-    { stage: 'loading_weights', label: `Loading ${params.modelId} (${params.variant})...`, durationMs: 600, targetProgress: 32 },
-    { stage: 'preprocessing_images', label: `Tiling ${image.width}×${image.height}px satellite imagery...`, durationMs: 500, targetProgress: 48 },
-    { stage: 'estimating_depth', label: 'Computing dense metric depth field...', durationMs: 800, targetProgress: 70 },
-    { stage: 'generating_pointcloud', label: 'Projecting 3D point cloud vertices...', durationMs: 500, targetProgress: 85 },
-    { stage: 'generating_mesh', label: 'Constructing continuous elevation mesh & splats...', durationMs: 450, targetProgress: 96 },
-    { stage: 'finalizing', label: 'Generating geospatial spatial index...', durationMs: 250, targetProgress: 100 },
+    { stage: 'initializing',          label: 'Allocating GPU memory buffers...',            durationMs: 400,  targetProgress: 15  },
+    { stage: 'loading_weights',       label: `Loading ${params.modelId} (${params.variant})...`, durationMs: 600, targetProgress: 32 },
+    { stage: 'preprocessing_images',  label: `Tiling ${image.width}×${image.height}px imagery...`, durationMs: 500, targetProgress: 48 },
+    { stage: 'estimating_depth',      label: 'Computing dense metric depth field...',       durationMs: 800,  targetProgress: 70  },
+    { stage: 'generating_pointcloud', label: 'Projecting 3D point cloud vertices...',       durationMs: 500,  targetProgress: 85  },
+    { stage: 'generating_mesh',       label: 'Constructing elevation mesh...',              durationMs: 450,  targetProgress: 96  },
+    { stage: 'finalizing',            label: 'Generating geospatial spatial index...',      durationMs: 250,  targetProgress: 100 },
   ];
 
   for (const step of stages) {
@@ -30,18 +135,22 @@ export async function runGenerationPipeline(
   const durationSeconds = (Date.now() - startTime) / 1000;
 
   return {
-    id: `gen-${Date.now()}`,
-    imageId: image.id,
-    modelId: params.modelId,
+    id:              `gen-${Date.now()}`,
+    imageId:         image.id,
+    modelId:         params.modelId,
     durationSeconds: parseFloat(durationSeconds.toFixed(1)),
-    timestamp: Date.now(),
-    depthMapUrl: image.depthUrl || image.url,
+    timestamp:       Date.now(),
+    depthMapUrl:     image.depthUrl || image.url,
+    depthPngPath:    '',
+    plyPath:         '',
+    glbPath:         '',
+    outputDir:       '',
     meshVertexCount: 65536,
-    meshFaceCount: 130050,
-    pointCount: 125000,
-    splatCount: 45000,
-    elevationRange: image.metadata?.elevationRange || [100, 2800],
+    meshFaceCount:   130050,
+    pointCount:      125000,
+    splatCount:      45000,
+    elevationRange:  image.metadata?.elevationRange || [100, 2800],
     stlBaseThickness: 3.5,
-    stlMaxRelief: 4.0,
+    stlMaxRelief:    4.0,
   };
 }

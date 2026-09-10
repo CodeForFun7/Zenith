@@ -16,10 +16,15 @@ export interface RuntimeProgressEvent {
 
 export interface ModelProgressEvent {
   modelId: string;
+  model_id?: string;
   stage: string;
   message: string;
   percent: number;
+  downloadedBytes?: number;
+  totalBytes?: number;
+  downloadedStr?: string;
 }
+
 
 export interface InferenceProgressEvent {
   step: string;
@@ -95,8 +100,21 @@ export async function installModelEnv(
 
   let unlisten: (() => void) | null = null;
   try {
-    unlisten = await listen<ModelProgressEvent>('zenith://model-progress', (event) => {
-      if (event.payload.modelId === modelId) onProgress(event.payload);
+    unlisten = await listen<any>('zenith://model-progress', (event) => {
+      const p = event.payload;
+      const id = p?.modelId || p?.model_id;
+      if (id === modelId) {
+        onProgress({
+          modelId: id,
+          model_id: id,
+          stage: p.stage || 'creating_env',
+          message: p.message || '',
+          percent: typeof p.percent === 'number' ? p.percent : 0,
+          downloadedBytes: p.downloaded_bytes ?? p.downloadedBytes,
+          totalBytes: p.total_bytes ?? p.totalBytes,
+          downloadedStr: p.downloaded_str ?? p.downloadedStr,
+        });
+      }
     });
     const result = await callTauriCommand<string>('install_model_env', { modelId });
     return { success: true, message: result ?? 'Environment installed.' };
@@ -117,8 +135,21 @@ export async function downloadModelWeights(
 
   let unlisten: (() => void) | null = null;
   try {
-    unlisten = await listen<ModelProgressEvent>('zenith://model-progress', (event) => {
-      if (event.payload.modelId === modelId) onProgress(event.payload);
+    unlisten = await listen<any>('zenith://model-progress', (event) => {
+      const p = event.payload;
+      const id = p?.modelId || p?.model_id;
+      if (id === modelId) {
+        onProgress({
+          modelId: id,
+          model_id: id,
+          stage: p.stage || 'downloading',
+          message: p.message || '',
+          percent: typeof p.percent === 'number' ? p.percent : 0,
+          downloadedBytes: p.downloaded_bytes ?? p.downloadedBytes,
+          totalBytes: p.total_bytes ?? p.totalBytes,
+          downloadedStr: p.downloaded_str ?? p.downloadedStr,
+        });
+      }
     });
     const result = await callTauriCommand<string>('download_model_weights', {
       modelId,
@@ -132,6 +163,7 @@ export async function downloadModelWeights(
     if (unlisten) unlisten();
   }
 }
+
 
 // ---- Inference ----
 

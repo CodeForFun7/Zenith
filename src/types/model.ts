@@ -1,4 +1,5 @@
-export type ModelVariant = 'small' | 'base' | 'large' | 'huge';
+export type ModelVariant = 'small' | 'base' | 'large' | 'huge' | 'vitg';
+
 
 export interface ReconstructionModel {
   id: string;
@@ -12,6 +13,7 @@ export interface ReconstructionModel {
   isInstalled: boolean;
   isDownloading?: boolean;
   downloadProgress?: number; // 0 - 100
+  downloadedStr?: string;
   accuracy: 'standard' | 'high' | 'ultra';
   architecture: 'vit' | 'cnn' | 'hybrid' | 'diffusion';
   description: string;

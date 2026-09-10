@@ -41,11 +41,7 @@ export const ModelCard: React.FC<ModelCardProps> = ({
 
         {/* Right action */}
         <div className="shrink-0">
-          {model.isDownloading ? (
-            <span className="text-[10px] font-mono text-zinc-300 tabular-nums">
-              {model.downloadProgress}%
-            </span>
-          ) : !model.isInstalled ? (
+          {!model.isDownloading && !model.isInstalled ? (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -62,13 +58,21 @@ export const ModelCard: React.FC<ModelCardProps> = ({
 
       {/* Download Progress Bar */}
       {model.isDownloading && (
-        <div className="mt-2 w-full bg-zinc-800 rounded-full h-px overflow-hidden">
-          <div
-            className="bg-zinc-400 h-full transition-all duration-200"
-            style={{ width: `${model.downloadProgress || 0}%` }}
-          />
+        <div className="mt-2 space-y-1">
+          <div className="flex items-center justify-between text-[9px] font-mono text-zinc-400">
+            <span className="truncate">{model.downloadedStr || 'Downloading…'}</span>
+            <span className="text-zinc-200 font-semibold">{model.downloadProgress || 0}%</span>
+          </div>
+          <div className="w-full bg-zinc-800 rounded-full h-1 overflow-hidden">
+            <div
+              className="bg-white h-full transition-all duration-300 rounded-full shadow-[0_0_6px_rgba(255,255,255,0.4)]"
+              style={{ width: `${Math.max(2, model.downloadProgress || 0)}%` }}
+            />
+          </div>
         </div>
       )}
     </div>
   );
 };
+
+

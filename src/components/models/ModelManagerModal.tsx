@@ -149,20 +149,44 @@ export const ModelManagerModal: React.FC = () => {
                 </div>
 
                 {/* Progress bar */}
-                {isActive && (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span className="text-zinc-400 font-mono">{model.installProgress.message || STEP_LABELS[step]}</span>
-                      <span className="text-zinc-500 font-mono tabular-nums">{model.installProgress.percent}%</span>
+                {isActive && (() => {
+                  const pct = model.installProgress.percent;
+                  const msg = model.installProgress.message || STEP_LABELS[step];
+                  const dlStr = model.installProgress.downloadedStr;
+                  const isDownloading = step === 'downloading_weights';
+
+                  return (
+                    <div className="space-y-1.5 p-2.5 rounded bg-zinc-950/80 border border-zinc-800/80">
+                      <div className="flex items-center justify-between gap-3 text-[11px]">
+                        <span className="text-zinc-300 font-mono truncate flex-1 font-medium">{msg}</span>
+                        {dlStr && (
+                          <span className="text-zinc-400 font-mono tabular-nums text-[10px] shrink-0 font-medium">
+                            {dlStr}
+                          </span>
+                        )}
+                        <span className={`font-mono tabular-nums shrink-0 px-1.5 py-0.5 rounded text-[10px] ${
+                          isDownloading 
+                            ? 'text-white font-bold bg-zinc-800 border border-zinc-700' 
+                            : 'text-zinc-400 font-semibold'
+                        }`}>
+                          {pct}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full bg-zinc-800 rounded-full overflow-hidden p-0.5 border border-zinc-700/60">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            isDownloading
+                              ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.4)]'
+                              : 'bg-zinc-400'
+                          }`}
+                          style={{ width: `${Math.max(2, pct)}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-1 w-full bg-zinc-800 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-zinc-400 rounded-full transition-all duration-300"
-                        style={{ width: `${model.installProgress.percent}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
+
+
 
                 {/* Error message */}
                 {hasError && model.installError && (

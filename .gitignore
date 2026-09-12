@@ -1,5 +1,5 @@
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,18 +7,60 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
 *.local
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Rust & Tauri Build Artifacts
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Bundled Python Runtime (managed via scripts/setup_runtime.ps1)
+src-tauri/runtime/
+runtime/
+
+# Python Cache & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+.venv/
+venv/
+env/
+
+# AI Model Weights & Downloads (Do NOT commit 5GB weights to GitHub!)
+*.safetensors
+*.pth
+*.pt
+*.bin
+*.onnx
+*.ckpt
+*.download
+*.tmp
+
+# User & Generated Output Files
+outputs/
+inputs/
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+

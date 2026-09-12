@@ -229,3 +229,43 @@ pub fn read_file_binary(path: String) -> Result<Vec<u8>, String> {
     std::fs::read(&path).map_err(|e| format!("Failed to read file: {}", e))
 }
 
+#[tauri::command]
+pub fn save_temp_image(
+    app: tauri::AppHandle,
+    filename: String,
+    base64_data: String,
+) -> Result<String, String> {
+    use base64::Engine;
+    use crate::python::runtime::zenith_data_dir;
+
+    let inputs_dir = zenith_data_dir(&app).join("inputs");
+    std::fs::create_dir_all(&inputs_dir)
+        .map_err(|e| format!("Failed to create inputs dir: {}", e))?;
+
+    let clean_b64 = if let Some(idx) = base64_data.find(',') {
+        &base64_data[idx + 1..]
+    } else {
+        &base64_data
+    };
+
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(clean_b64.trim())
+        .map_err(|e| format!("Failed to decode base64: {}", e))?;
+
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis().to_string())
+        .unwrap_or_else(|_| "temp".to_string());
+
+    let safe_filename = std::path::Path::new(&filename)
+        .file_name()
+        .map(|f| f.to_string_lossy().to_string())
+        .unwrap_or_else(|| "imported_image.png".to_string());
+
+    let target_path = inputs_dir.join(format!("{}_{}", timestamp, safe_filename));
+    std::fs::write(&target_path, bytes)
+        .map_err(|e| format!("Failed to write temp image {}: {}", target_path.display(), e))?;
+
+    Ok(target_path.to_string_lossy().to_string())
+}
+

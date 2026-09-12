@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { SatelliteImage, ImageComparisonState } from '../types/image';
-import { PRESET_IMAGES, initializePresetDataUrls } from '../services/image.service';
 
 interface ImageState {
   images: SatelliteImage[];
@@ -10,13 +9,14 @@ interface ImageState {
   // Actions
   initializePresets: () => void;
   addImage: (image: SatelliteImage) => void;
+  updateImage: (id: string, partial: Partial<SatelliteImage>) => void;
   removeImage: (id: string) => void;
   selectImage: (id: string) => void;
   updateComparisonState: (partial: Partial<ImageComparisonState>) => void;
   clearAllImages: () => void;
 }
 
-export const useImageStore = create<ImageState>((set, get) => ({
+export const useImageStore = create<ImageState>((set, _get) => ({
   images: [],
   selectedImageId: null,
   comparisonState: {
@@ -28,14 +28,7 @@ export const useImageStore = create<ImageState>((set, get) => ({
   },
 
   initializePresets: () => {
-    initializePresetDataUrls();
-    const current = get().images;
-    if (current.length === 0) {
-      set({
-        images: [...PRESET_IMAGES],
-        selectedImageId: null,
-      });
-    }
+    // Demo presets removed
   },
 
   addImage: (image) => {
@@ -56,6 +49,12 @@ export const useImageStore = create<ImageState>((set, get) => ({
         selectedImageId: image.id,
       };
     });
+  },
+
+  updateImage: (id, partial) => {
+    set((state) => ({
+      images: state.images.map((img) => (img.id === id ? { ...img, ...partial } : img)),
+    }));
   },
 
   removeImage: (id) => {

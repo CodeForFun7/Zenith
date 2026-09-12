@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { FileExplorer } from './FileExplorer';
 import { ViewerTabs } from '../viewer/ViewerTabs';
@@ -7,12 +7,32 @@ import { ViewerControls } from '../viewer/ViewerControls';
 import { ReliefControlPanel } from '../viewer/ReliefControlPanel';
 import { useRendererStore } from '../../stores/renderer.store';
 import { useViewerStore } from '../../stores/viewer.store';
+import { useGenerationStore } from '../../stores/generation.store';
 
 export const RendererWorkspace: React.FC = () => {
-  const { selectedFilePath } = useRendererStore();
-  const { loadedFilePath } = useViewerStore();
+  const { selectedFilePath, openFile, selectFile } = useRendererStore();
+  const { loadedFilePath, setLoadedFile } = useViewerStore();
+  const { result } = useGenerationStore();
 
-  const activeExt = (loadedFilePath || selectedFilePath)?.split('.').pop()?.toLowerCase() ?? '';
+  useEffect(() => {
+    if (result?.glbPath) {
+      const glbName = result.glbPath.split(/[\\/]/).pop() || 'terrain.glb';
+      openFile({
+        path: result.glbPath,
+        name: glbName,
+        type: 'glb',
+      });
+      if (!selectedFilePath) {
+        selectFile(result.glbPath);
+      }
+      if (!loadedFilePath) {
+        setLoadedFile(result.glbPath, 'glb');
+      }
+    }
+  }, [result?.glbPath, selectedFilePath, loadedFilePath, openFile, selectFile, setLoadedFile]);
+
+  const activePath = loadedFilePath || selectedFilePath || result?.glbPath || null;
+  const activeExt = activePath?.split('.').pop()?.toLowerCase() ?? '';
   const hasFileSelected = Boolean(activeExt && (activeExt === 'obj' || activeExt === 'glb' || activeExt === 'ply'));
 
   return (

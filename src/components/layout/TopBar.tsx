@@ -24,7 +24,7 @@ export const TopBar: React.FC = () => {
   } = useUiStore();
 
   const { setMode, toggleGrid, resetCamera } = useViewerStore();
-  const { clearAllImages, initializePresets } = useImageStore();
+  const { clearAllImages } = useImageStore();
 
   // Close menus on outside click
   useEffect(() => {
@@ -89,7 +89,7 @@ export const TopBar: React.FC = () => {
             {openMenu === 'file' && (
               <div className={menuClass}>
                 <button
-                  onClick={() => { initializePresets(); setOpenMenu(null); addToast('Loaded demo satellite project', 'info'); }}
+                  onClick={() => { clearAllImages(); setOpenMenu(null); addToast('Created new empty project', 'info'); }}
                   className={menuItemClass}
                 >
                   <FilePlus size={13} className="text-zinc-500" /> New Project

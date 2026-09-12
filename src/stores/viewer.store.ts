@@ -20,6 +20,7 @@ interface ViewerState {
   setTerrainShading: (shading: TerrainShading) => void;
   setPointCloudSettings: (partial: { pointSize?: number; pointDensity?: number; pointColorMode?: PointCloudColorMode }) => void;
   setSplatSettings: (partial: { splatSize?: number; splatDensity?: number; splatQuality?: 'performance' | 'balanced' | 'high' }) => void;
+  setBackgroundColor: (color: string) => void;
   resetCamera: () => void;
   toggleFullscreen: () => void;
 }
@@ -39,7 +40,7 @@ export const useViewerStore = create<ViewerState>((set) => ({
     stlMaxRelief: 4.0, // mm
     terrainShading: 'textured',
 
-    pointSize: 3.0,
+    pointSize: 1.0,
     pointDensity: 0.85,
     pointColorMode: 'elevation',
 
@@ -118,6 +119,12 @@ export const useViewerStore = create<ViewerState>((set) => ({
   setSplatSettings: (partial) => {
     set((state) => ({
       settings: { ...state.settings, ...partial },
+    }));
+  },
+
+  setBackgroundColor: (color) => {
+    set((state) => ({
+      settings: { ...state.settings, backgroundColor: color },
     }));
   },
 

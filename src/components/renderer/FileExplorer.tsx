@@ -6,11 +6,9 @@ import {
   ChevronRight,
   ChevronDown,
   FileBox,
-  Sparkles,
   File,
   X,
   Minimize2,
-  Box,
 } from 'lucide-react';
 import { useRendererStore, FileEntry } from '../../stores/renderer.store';
 import { useViewerStore } from '../../stores/viewer.store';
@@ -18,9 +16,9 @@ import { useUiStore } from '../../stores/ui.store';
 import { callTauriCommand } from '../../services/tauri.service';
 
 const FILE_ICONS: Record<string, React.ReactNode> = {
-  obj: <Box size={13} className="text-amber-400 shrink-0" />,
-  glb: <FileBox size={13} className="text-emerald-400 shrink-0" />,
-  ply: <Sparkles size={13} className="text-purple-400 shrink-0" />,
+  obj: <FileBox size={13} className="text-white" />,
+  glb: <FileBox size={13} className="text-white" />,
+  ply: <FileBox size={13} className="text-white" />,
 };
 
 export const ACCEPTED_3D_EXTENSIONS = new Set([

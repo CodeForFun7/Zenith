@@ -3,13 +3,14 @@ import { useModelStore, InstallStep } from '../../stores/model.store';
 import { useUiStore } from '../../stores/ui.store';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { Download, Trash2, CheckCircle2, HardDrive, AlertCircle, RefreshCw, Cpu } from 'lucide-react';
+import { Download, Trash2, CheckCircle2, HardDrive, AlertCircle, RefreshCw, Cpu, XCircle } from 'lucide-react';
 
 const STEP_LABELS: Record<InstallStep, string> = {
   idle: '',
-  installing_runtime: 'Installing Python 3.12…',
-  creating_env: 'Creating environment…',
-  downloading_weights: 'Downloading weights…',
+  checking_runtime: 'Checking Python 3.12…',
+  installing_deps: 'Installing dependencies…',
+  downloading: 'Downloading weights…',
+  verifying: 'Verifying SHA-256…',
   done: 'Ready',
   error: 'Error',
 };
@@ -18,13 +19,13 @@ const StatusBadge: React.FC<{ label: string; ok: boolean }> = ({ label, ok }) =>
   <span className={`inline-flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded border ${
     ok ? 'bg-zinc-900 border-zinc-700 text-zinc-400' : 'bg-zinc-950 border-zinc-800 text-zinc-700'
   }`}>
-    <span className={`w-1 h-1 rounded-full ${ok ? 'bg-zinc-400' : 'bg-zinc-700'}`} />
+  <span className={`w-1 h-1 rounded-full ${ok ? 'bg-zinc-400' : 'bg-zinc-700'}`} />
     {label}
   </span>
 );
 
 export const ModelManagerModal: React.FC = () => {
-  const { models, downloadModel, deleteModel, refreshAllStatus, globalRuntimeInstalled } = useModelStore();
+  const { models, downloadModel, cancelInstall, deleteModel, refreshAllStatus, globalRuntimeInstalled } = useModelStore();
   const { isModelManagerModalOpen, setModelManagerModalOpen, addToast } = useUiStore();
 
   useEffect(() => {
@@ -52,9 +53,9 @@ export const ModelManagerModal: React.FC = () => {
         }`}>
           <Cpu size={14} className={globalRuntimeInstalled ? 'text-zinc-400' : 'text-amber-600'} />
           <div className="flex-1">
-            <div className="text-xs font-medium text-zinc-300">Python 3.12 Runtime</div>
+            <div className="text-xs font-medium text-zinc-300">Bundled Python 3.12 Runtime</div>
             <div className="text-[10px] text-zinc-500 font-mono">
-              {globalRuntimeInstalled ? 'Installed — managed by Zenith' : 'Not installed — will be installed automatically when you download a model'}
+              {globalRuntimeInstalled ? 'Ready — managed by Zenith' : 'Verifying bundled runtime…'}
             </div>
           </div>
           {globalRuntimeInstalled && <CheckCircle2 size={14} className="text-zinc-400" />}
@@ -74,6 +75,7 @@ export const ModelManagerModal: React.FC = () => {
         {/* Model Catalog */}
         <div className="space-y-3">
           {models.map((model) => {
+            const isAvailable = model.isAvailable !== false;
             const isActive = model.isDownloading;
             const step = model.installProgress.step;
             const hasError = step === 'error';
@@ -84,7 +86,13 @@ export const ModelManagerModal: React.FC = () => {
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${model.isInstalled ? 'bg-zinc-300' : 'bg-zinc-700'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        !isAvailable
+                          ? 'bg-zinc-800'
+                          : model.isInstalled
+                          ? 'bg-zinc-300'
+                          : 'bg-zinc-700'
+                      }`} />
                       <span className="font-semibold text-zinc-200 text-xs">{model.displayName}</span>
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 border border-zinc-700">
                         {model.sizeDisplay}
@@ -94,19 +102,22 @@ export const ModelManagerModal: React.FC = () => {
                     <div className="text-[10px] text-zinc-600 font-mono mt-1">{model.recommendedHardware}</div>
 
                     {/* Install status badges */}
-                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                      <StatusBadge label="Runtime" ok={model.runtimeInstalled} />
-                      <StatusBadge label="Environment" ok={model.envInstalled} />
-                      <StatusBadge label="Weights" ok={model.weightsInstalled} />
-                      {model.supportsNormals && (
-                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded border bg-zinc-900 border-zinc-700 text-zinc-400">✓ Normals</span>
-                      )}
-                    </div>
+                    {isAvailable && (
+                      <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                        <StatusBadge label="Runtime" ok={model.runtimeInstalled} />
+                        <StatusBadge label="Environment" ok={model.envInstalled} />
+                        <StatusBadge label="Weights" ok={model.weightsInstalled} />
+                      </div>
+                    )}
                   </div>
 
                   {/* Action button */}
                   <div className="shrink-0 flex items-center gap-2">
-                    {model.isInstalled && !isActive ? (
+                    {!isAvailable ? (
+                      <span className="text-[10px] font-mono text-zinc-500 border border-zinc-800 px-2.5 py-1 rounded bg-zinc-950">
+                        Coming soon
+                      </span>
+                    ) : model.isInstalled && !isActive ? (
                       <>
                         <span className="text-[11px] text-zinc-400 flex items-center gap-1 font-mono">
                           <CheckCircle2 size={12} /> Ready
@@ -114,7 +125,10 @@ export const ModelManagerModal: React.FC = () => {
                         <Button
                           size="xs"
                           variant="ghost"
-                          onClick={() => { deleteModel(model.id); addToast(`Removed ${model.displayName}`, 'info'); }}
+                          onClick={() => {
+                            deleteModel(model.id);
+                            addToast(`Removed ${model.displayName}`, 'info');
+                          }}
                           className="text-zinc-600 hover:text-rose-400"
                           title="Uninstall model"
                         >
@@ -122,9 +136,21 @@ export const ModelManagerModal: React.FC = () => {
                         </Button>
                       </>
                     ) : isActive ? (
-                      <Button size="xs" variant="ghost" className="text-zinc-500">
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => {
+                            cancelInstall(model.id);
+                            addToast('Download cancelled', 'info');
+                          }}
+                          className="text-zinc-400 hover:text-rose-400"
+                          title="Cancel download"
+                        >
+                          <XCircle size={14} />
+                        </Button>
                         <span className="w-3 h-3 border border-zinc-500 border-t-transparent rounded-full animate-spin" />
-                      </Button>
+                      </div>
                     ) : hasError ? (
                       <Button
                         size="sm"
@@ -140,7 +166,10 @@ export const ModelManagerModal: React.FC = () => {
                         size="sm"
                         variant="secondary"
                         icon={<Download size={12} />}
-                        onClick={() => { addToast(`Installing ${model.displayName}…`, 'info'); downloadModel(model.id); }}
+                        onClick={() => {
+                          addToast(`Downloading ${model.displayName}…`, 'info');
+                          downloadModel(model.id);
+                        }}
                       >
                         Download
                       </Button>
@@ -153,7 +182,7 @@ export const ModelManagerModal: React.FC = () => {
                   const pct = model.installProgress.percent;
                   const msg = model.installProgress.message || STEP_LABELS[step];
                   const dlStr = model.installProgress.downloadedStr;
-                  const isDownloading = step === 'downloading_weights';
+                  const isDownloading = step === 'downloading';
 
                   return (
                     <div className="space-y-1.5 p-2.5 rounded bg-zinc-950/80 border border-zinc-800/80">
@@ -186,8 +215,6 @@ export const ModelManagerModal: React.FC = () => {
                   );
                 })()}
 
-
-
                 {/* Error message */}
                 {hasError && model.installError && (
                   <div className="flex items-start gap-2 p-2 rounded bg-rose-950/30 border border-rose-900/40">
@@ -202,7 +229,7 @@ export const ModelManagerModal: React.FC = () => {
 
         {/* Footer */}
         <div className="flex justify-between items-center pt-2 border-t border-zinc-800">
-          <p className="text-[10px] text-zinc-700 font-mono">Models are stored in Zenith's managed data directory</p>
+          <p className="text-[10px] text-zinc-700 font-mono">Models are stored in Zenith's managed data directory (%LOCALAPPDATA%/Zenith)</p>
           <Button size="sm" onClick={() => setModelManagerModalOpen(false)}>Done</Button>
         </div>
       </div>

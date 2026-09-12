@@ -10,18 +10,18 @@ import { ExportDialog } from '../export/ExportDialog';
 import { SettingsModal } from '../settings/SettingsModal';
 import { ShortcutsModal } from '../settings/ShortcutsModal';
 import { AboutModal } from '../settings/AboutModal';
-import { useImageStore } from '../../stores/image.store';
 import { useGenerationStore } from '../../stores/generation.store';
 import { useViewerStore } from '../../stores/viewer.store';
 import { useUiStore } from '../../stores/ui.store';
+import { useModelStore } from '../../stores/model.store';
 
 export const AppShell: React.FC = () => {
-  const { initializePresets } = useImageStore();
   const { startGeneration } = useGenerationStore();
   const { resetCamera, toggleGrid, toggleWireframe, toggleLighting, toggleFullscreen } = useViewerStore();
   const { setExportModalOpen, setShortcutsModalOpen, workspace } = useUiStore();
+  const { refreshAllStatus } = useModelStore();
 
-  useEffect(() => { initializePresets(); }, [initializePresets]);
+  useEffect(() => { refreshAllStatus(); }, [refreshAllStatus]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

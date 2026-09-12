@@ -67,7 +67,7 @@ function initGlobalTauriDragDrop() {
 export const ImageDropzone: React.FC = () => {
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { addImage, initializePresets } = useImageStore();
+  const { addImage } = useImageStore();
   const { addToast } = useUiStore();
   const dragCounter = useRef(0);
 
@@ -237,16 +237,6 @@ export const ImageDropzone: React.FC = () => {
           onClick={handleSelectImages}
         >
           Select Images
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            initializePresets();
-            addToast('Loaded demo satellite presets', 'info');
-          }}
-        >
-          Load Demo
         </Button>
       </div>
 

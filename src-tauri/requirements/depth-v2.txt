@@ -1,0 +1,6 @@
+torch
+torchvision
+safetensors
+opencv-python
+numpy
+Pillow

@@ -177,6 +177,43 @@ function parseGaussianSplatPLY(buffer: ArrayBuffer): THREE.BufferGeometry {
   return geometry;
 }
 
+function createPointCloudTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, 64, 64);
+    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    gradient.addColorStop(0.75, 'rgba(255, 255, 255, 1)');
+    gradient.addColorStop(0.95, 'rgba(255, 255, 255, 0.4)');
+    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
+
+let sharedPointCloudTexture: THREE.CanvasTexture | null = null;
+function getPointCloudTexture(): THREE.CanvasTexture {
+  if (!sharedPointCloudTexture) {
+    sharedPointCloudTexture = createPointCloudTexture();
+  }
+  return sharedPointCloudTexture;
+}
+
+function calculateAdaptivePointSize(pointCount: number, userMultiplier: number = 1.0): number {
+  const safeCount = Math.max(pointCount, 100);
+  const estimatedSpacing = 80 / Math.sqrt(safeCount);
+  const baseSize = Math.max(0.04, Math.min(1.2, estimatedSpacing * 0.95));
+  return baseSize * (userMultiplier || 1.0);
+}
+
 function createGaussianSplatObject(geometry: THREE.BufferGeometry, splatSize: number): THREE.Points {
   const splatTexture = createRadialSplatTexture();
   const material = new THREE.PointsMaterial({
@@ -188,8 +225,11 @@ function createGaussianSplatObject(geometry: THREE.BufferGeometry, splatSize: nu
     vertexColors: true,
     sizeAttenuation: true,
   });
+  material.name = 'gaussiansplat';
 
-  return new THREE.Points(geometry, material);
+  const pts = new THREE.Points(geometry, material);
+  pts.userData.isGaussianSplat = true;
+  return pts;
 }
 
 function sampleTextureToVertexColors(geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[]): boolean {
@@ -271,14 +311,21 @@ function convertMeshToPointCloud(mesh: THREE.Mesh, pointSize: number): THREE.Poi
     hasColors = true;
   }
 
+  const count = geometry.attributes.position?.count || 10000;
   const mat = new THREE.PointsMaterial({
-    size: (pointSize || 0.8) * 0.15,
+    size: calculateAdaptivePointSize(count, pointSize),
     vertexColors: hasColors,
     color: hasColors ? 0xffffff : 0x38bdf8,
+    map: getPointCloudTexture(),
+    transparent: true,
+    alphaTest: 0.05,
+    depthWrite: true,
     sizeAttenuation: true,
   });
+  mat.name = 'pointcloud';
 
   const points = new THREE.Points(geometry, mat);
+  points.userData.isPointCloud = true;
   mesh.getWorldPosition(points.position);
   mesh.getWorldQuaternion(points.quaternion);
   mesh.getWorldScale(points.scale);
@@ -295,7 +342,14 @@ export const ThreeCanvas: React.FC = () => {
   const { result } = useGenerationStore();
   const { workspace } = useUiStore();
 
-  const activeFilePath = loadedFilePath || selectedFilePath;
+  const activeFilePath =
+    loadedFilePath ||
+    selectedFilePath ||
+    (result
+      ? settings.mode === 'geosplatting'
+        ? result.plyPath || result.glbPath
+        : result.glbPath || result.plyPath
+      : null);
   const activeImage = images.find((i) => i.id === selectedImageId);
 
   // Keep references to scene objects
@@ -325,7 +379,7 @@ export const ThreeCanvas: React.FC = () => {
     const height = containerRef.current.clientHeight;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0b0d13');
+    scene.background = new THREE.Color(settings.backgroundColor || '#0b0d13');
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 2000);
@@ -335,6 +389,7 @@ export const ThreeCanvas: React.FC = () => {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     rendererRef.current = renderer;
@@ -416,6 +471,13 @@ export const ThreeCanvas: React.FC = () => {
       dirLightRef.current.intensity = settings.enableLighting ? 1.2 : 0.2;
     }
   }, [settings.showGrid, settings.enableLighting]);
+
+  // Update background color in realtime
+  useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.background = new THREE.Color(settings.backgroundColor || '#0b0d13');
+    }
+  }, [settings.backgroundColor]);
 
   // Clear all rendered objects from scene
   const clearRenderedObjects = () => {
@@ -707,18 +769,40 @@ export const ThreeCanvas: React.FC = () => {
                 '',
                 (gltf) => {
                   const pointsGroup = new THREE.Group();
+                  const pointTexture = getPointCloudTexture();
 
                   gltf.scene.traverse((child) => {
                     if ((child as THREE.Points).isPoints) {
                       const pts = child as THREE.Points;
                       const hasColors = Boolean(pts.geometry.attributes.color);
-                      pts.material = new THREE.PointsMaterial({
-                        size: (settings.pointSize || 0.8) * 0.15,
+                      const count = pts.geometry.attributes.position?.count || 100000;
+                      const mat = new THREE.PointsMaterial({
+                        size: calculateAdaptivePointSize(count, settings.pointSize),
                         vertexColors: hasColors,
                         color: hasColors ? 0xffffff : 0x38bdf8,
+                        map: pointTexture,
+                        transparent: true,
+                        alphaTest: 0.05,
+                        depthWrite: true,
                         sizeAttenuation: true,
                       });
-                      pointsGroup.add(pts.clone());
+                      mat.name = 'pointcloud';
+                      const ptsClone = pts.clone();
+                      ptsClone.material = mat;
+                      ptsClone.userData.isPointCloud = true;
+                      pointsGroup.add(ptsClone);
+                    } else if ((child as THREE.LineSegments).isLineSegments || (child as THREE.Line).isLine) {
+                      const line = child as THREE.Line;
+                      const hasColors = Boolean(line.geometry.attributes.color);
+                      const origMat = Array.isArray(line.material) ? line.material[0] : line.material;
+                      const lineMat = new THREE.LineBasicMaterial({
+                        vertexColors: hasColors,
+                        color: hasColors ? 0xffffff : ((origMat as any)?.color ?? 0xeab308),
+                        linewidth: 2,
+                      });
+                      const lineClone = line.clone();
+                      lineClone.material = lineMat;
+                      pointsGroup.add(lineClone);
                     } else if ((child as THREE.Mesh).isMesh) {
                       const mesh = child as THREE.Mesh;
                       const points = convertMeshToPointCloud(mesh, settings.pointSize);
@@ -745,8 +829,11 @@ export const ThreeCanvas: React.FC = () => {
             scene.add(loadedObject);
             customModelRef.current = loadedObject;
 
-            if (controlsRef.current) {
-              controlsRef.current.target.set(0, 30, 0);
+            if (controlsRef.current && cameraRef.current) {
+              const scaledBox = new THREE.Box3().setFromObject(loadedObject);
+              const centerY = (scaledBox.max.y + scaledBox.min.y) / 2;
+              controlsRef.current.target.set(0, centerY, 0);
+              cameraRef.current.position.set(0, centerY + 45, 85);
               controlsRef.current.update();
             }
           }
@@ -792,7 +879,7 @@ export const ThreeCanvas: React.FC = () => {
     return () => {
       isCancelled = true;
     };
-  }, [activeFilePath, activeImage?.url, activeImage?.depthUrl, result?.id, workspace]);
+  }, [activeFilePath, settings.mode, activeImage?.url, activeImage?.depthUrl, result?.id, workspace]);
 
   // Update wireframe on custom 3D model
   useEffect(() => {
@@ -807,8 +894,9 @@ export const ThreeCanvas: React.FC = () => {
       customModelRef.current.traverse((child) => {
         if ((child as THREE.Points).isPoints) {
           const pts = child as THREE.Points;
-          if (pts.material instanceof THREE.PointsMaterial && !pts.material.map) {
-            pts.material.size = (settings.pointSize || 0.8) * 0.15;
+          if (pts.material instanceof THREE.PointsMaterial && (pts.userData.isPointCloud || pts.material.name === 'pointcloud')) {
+            const count = pts.geometry.attributes.position?.count || 100000;
+            pts.material.size = calculateAdaptivePointSize(count, settings.pointSize);
             pts.material.needsUpdate = true;
           }
         }
@@ -822,7 +910,7 @@ export const ThreeCanvas: React.FC = () => {
       customModelRef.current.traverse((child) => {
         if ((child as THREE.Points).isPoints) {
           const pts = child as THREE.Points;
-          if (pts.material instanceof THREE.PointsMaterial && pts.material.map) {
+          if (pts.material instanceof THREE.PointsMaterial && (pts.userData.isGaussianSplat || pts.material.name === 'gaussiansplat')) {
             pts.material.size = (settings.splatSize || 1.2) * 2.5;
             pts.material.needsUpdate = true;
           }

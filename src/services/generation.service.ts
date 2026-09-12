@@ -27,6 +27,8 @@ const STEP_TO_STAGE: Record<string, { stage: PipelineStage; label: string }> = {
   complete:              { stage: 'finalizing',            label: 'Pipeline complete' },
 };
 
+import { convertFileSrc } from '@tauri-apps/api/core';
+
 export async function runGenerationPipeline(
   image: SatelliteImage,
   params: GenerationParams,
@@ -53,15 +55,20 @@ export async function runGenerationPipeline(
   let unlistenProgress: (() => void) | null = null;
 
   try {
-    unlistenProgress = await listen<{ step: string; message: string; percent: number }>(
+    unlistenProgress = await listen<any>(
       'zenith://inference-progress',
       (event) => {
-        const { step, message, percent } = event.payload;
-        const mapped = STEP_TO_STAGE[step];
+        const payload = event.payload;
+        const stepKey = payload.step || payload.stage || 'estimating_depth';
+        const message = payload.message || 'Processing...';
+        const percent = typeof payload.percent === 'number'
+          ? payload.percent
+          : Math.round((payload.progress || 0) * 100);
+
+        const mapped = STEP_TO_STAGE[stepKey];
         if (mapped) {
-          onProgress(mapped.stage, mapped.label, percent);
+          onProgress(mapped.stage, message || mapped.label, percent);
         } else {
-          // Pass through unmapped steps with message as-is
           onProgress('estimating_depth', message, percent);
         }
       }
@@ -84,13 +91,24 @@ export async function runGenerationPipeline(
     const durationSeconds = (Date.now() - startTime) / 1000;
     onProgress('completed', 'Reconstruction Complete', 100);
 
+    let depthUrl = '';
+    if (raw.depth_path) {
+      try {
+        const dataUrl = await callTauriCommand<string>('read_image_data_url', { path: raw.depth_path });
+        depthUrl = dataUrl || convertFileSrc(raw.depth_path);
+      } catch (err) {
+        console.warn('Failed to read depth map data URL, fallback to convertFileSrc:', err);
+        depthUrl = convertFileSrc(raw.depth_path);
+      }
+    }
+
     return {
       id:              genId,
       imageId:         image.id,
       modelId:         params.modelId,
       durationSeconds: parseFloat(durationSeconds.toFixed(1)),
       timestamp:       Date.now(),
-      depthMapUrl:     raw.depth_path ? `asset:///${encodeURIComponent(raw.depth_path)}` : '',
+      depthMapUrl:     depthUrl,
       depthPngPath:    raw.depth_path  ?? '',
       plyPath:         raw.ply_path    ?? '',
       glbPath:         raw.glb_path    ?? '',

@@ -30,6 +30,7 @@ interface UiState {
   workspace: 'generator' | 'renderer';
   splitOrientation: 'horizontal' | 'vertical';
   imagePreviewMode: 'split' | 'original' | 'depth';
+  isImagePreviewFullscreen: boolean;
 
   // Actions
   setActiveTool: (tool: SidebarTool) => void;
@@ -49,6 +50,8 @@ interface UiState {
   setWorkspace: (w: 'generator' | 'renderer') => void;
   setSplitOrientation: (o: 'horizontal' | 'vertical') => void;
   setImagePreviewMode: (m: 'split' | 'original' | 'depth') => void;
+  toggleImagePreviewFullscreen: () => void;
+  setImagePreviewFullscreen: (fullscreen: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set, get) => ({
@@ -65,6 +68,11 @@ export const useUiStore = create<UiState>((set, get) => ({
   workspace: 'generator',
   splitOrientation: 'horizontal',
   imagePreviewMode: 'split',
+  isImagePreviewFullscreen: false,
+
+  toggleImagePreviewFullscreen: () =>
+    set((state) => ({ isImagePreviewFullscreen: !state.isImagePreviewFullscreen })),
+  setImagePreviewFullscreen: (fullscreen) => set({ isImagePreviewFullscreen: fullscreen }),
 
   setActiveTool: (tool) => {
     if (tool === 'model_manager') {

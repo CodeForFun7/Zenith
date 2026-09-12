@@ -37,6 +37,10 @@ export interface ModelInstallStatus {
   runtimeInstalled: boolean;
   envInstalled: boolean;
   weightsInstalled: boolean;
+  isInstalled?: boolean;
+  isDownloading?: boolean;
+  status?: string;
+  errorMessage?: string | null;
 }
 
 // ---- Runtime ----
@@ -82,13 +86,17 @@ export async function installRuntime(
 
 export async function getModelInstallStatus(modelId: string): Promise<ModelInstallStatus | null> {
   if (!isTauri()) return null;
-  const raw = await callTauriCommand<any>('get_model_install_status', { modelId });
+  const raw = await callTauriCommand<any>('get_model_status', { modelId });
   if (!raw) return null;
   return {
     modelId: raw.model_id,
     runtimeInstalled: raw.runtime_installed,
     envInstalled: raw.env_installed,
     weightsInstalled: raw.weights_installed,
+    isInstalled: raw.is_installed,
+    isDownloading: raw.is_downloading,
+    status: raw.status,
+    errorMessage: raw.error_message,
   };
 }
 
@@ -164,6 +172,49 @@ export async function downloadModelWeights(
   }
 }
 
+
+export async function installModel(
+  modelId: string,
+  onProgress: (event: ModelProgressEvent) => void
+): Promise<{ success: boolean; message: string }> {
+  if (!isTauri()) return { success: false, message: 'Not running in Tauri' };
+
+  let unlisten: (() => void) | null = null;
+  try {
+    unlisten = await listen<any>('zenith://model-progress', (event) => {
+      const p = event.payload;
+      const id = p?.modelId || p?.model_id;
+      if (id === modelId || id === 'depth-v2' || id === 'depth-anything-v2') {
+        onProgress({
+          modelId: id,
+          model_id: id,
+          stage: p.stage || 'installing',
+          message: p.message || '',
+          percent: typeof p.percent === 'number' ? p.percent : 0,
+          downloadedBytes: p.downloaded_bytes ?? p.downloadedBytes,
+          totalBytes: p.total_bytes ?? p.totalBytes,
+          downloadedStr: p.downloaded_str ?? p.downloadedStr,
+        });
+      }
+    });
+    const result = await callTauriCommand<string>('install_model', { modelId });
+    return { success: true, message: result ?? 'Model installed.' };
+  } catch (err: any) {
+    return { success: false, message: err?.message ?? String(err) };
+  } finally {
+    if (unlisten) unlisten();
+  }
+}
+
+export async function cancelModelInstallation(modelId: string): Promise<void> {
+  if (!isTauri()) return;
+  await callTauriCommand('cancel_model_installation', { modelId });
+}
+
+export async function removeModel(modelId: string): Promise<void> {
+  if (!isTauri()) return;
+  await callTauriCommand('remove_model', { modelId });
+}
 
 // ---- Inference ----
 

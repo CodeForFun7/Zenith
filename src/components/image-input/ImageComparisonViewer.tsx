@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useImageStore } from '../../stores/image.store';
 import { useUiStore } from '../../stores/ui.store';
+import { useGenerationStore } from '../../stores/generation.store';
 import { GenerateButton } from '../generation/GenerateButton';
-import { ZoomIn, ZoomOut, RotateCcw, Layers, Maximize2, Minimize2 } from 'lucide-react';
+import { ZoomIn, ZoomOut, RotateCcw, Layers, Maximize, Minimize } from 'lucide-react';
 
 interface PanelState {
   zoom: number;
@@ -32,7 +33,7 @@ const ImagePanel: React.FC<{
         className="absolute top-2 right-2 z-10 p-1.5 rounded bg-zinc-900/80 border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
         title={state.isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
       >
-        {state.isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+        {state.isFullscreen ? <Minimize size={13} /> : <Maximize size={13} />}
       </button>
       {/* Image */}
       <div className="flex-1 w-full h-full flex items-center justify-center p-4 overflow-hidden">
@@ -62,14 +63,16 @@ const ImagePanel: React.FC<{
 
 export const ImageComparisonViewer: React.FC = () => {
   const { images, selectedImageId } = useImageStore();
-  const { imagePreviewMode, splitOrientation } = useUiStore();
+  const { imagePreviewMode, splitOrientation, isImagePreviewFullscreen, toggleImagePreviewFullscreen } = useUiStore();
+  const { result } = useGenerationStore();
   const [opticalState, setOpticalState] = useState<PanelState>(DEFAULT_PANEL);
   const [depthState, setDepthState] = useState<PanelState>(DEFAULT_PANEL);
 
   const activeImage = images.find((i) => i.id === selectedImageId) || images[0];
   if (!activeImage) return null;
 
-  const depthSrc = activeImage.depthUrl || activeImage.url;
+  const depthUrl = activeImage.depthUrl || (result?.imageId === activeImage.id ? result.depthMapUrl : undefined);
+  const hasDepthMap = Boolean(depthUrl);
 
   const clampZoom = (z: number) => Math.min(400, Math.max(25, z));
 
@@ -99,9 +102,21 @@ export const ImageComparisonViewer: React.FC = () => {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-zinc-900 border border-zinc-800 text-zinc-300">
             <Layers size={12} className="text-zinc-500" />
-            <span className="font-medium text-xs truncate max-w-[200px]">{activeImage.name}</span>
+            <span className="font-medium text-xs truncate max-w-50">{activeImage.name}</span>
           </div>
           <div className="h-4 w-px bg-zinc-800" />
+          {/* Full screen preview toggle placed on the panel right before the pixel dimensions */}
+          <button
+            onClick={toggleImagePreviewFullscreen}
+            className={`p-1.5 rounded flex items-center justify-center transition-colors ${
+              isImagePreviewFullscreen
+                ? 'bg-zinc-800 text-white border border-zinc-600'
+                : 'text-zinc-400 hover:text-white hover:bg-zinc-800 border border-zinc-800/80 bg-zinc-900/60'
+            }`}
+            title={isImagePreviewFullscreen ? 'Exit full screen preview' : 'Full screen preview'}
+          >
+            {isImagePreviewFullscreen ? <Minimize size={13} /> : <Maximize size={13} />}
+          </button>
           <div className="flex items-center gap-2 font-mono text-[10px] text-zinc-500">
             <span>{activeImage.width} × {activeImage.height}px</span>
           </div>
@@ -111,56 +126,68 @@ export const ImageComparisonViewer: React.FC = () => {
         </div>
       </div>
 
-      {/* Two-panel canvas */}
-      <div
-        className={`flex-1 w-full h-full flex min-h-0 min-w-0 relative overflow-hidden ${
-          isAnyFullscreen ? 'flex-col' : isVerticalSplit ? 'flex-col' : 'flex-row'
-        }`}
-      >
-        {isOpticalFullscreen ? (
+      {/* Canvas: Only show original image if depth map has not been generated yet */}
+      {!hasDepthMap ? (
+        <div className="flex-1 w-full h-full flex min-h-0 min-w-0 relative overflow-hidden">
           <ImagePanel
             src={activeImage.url}
             label="Original Optical"
             state={opticalState}
             {...opticalActions}
           />
-        ) : isDepthFullscreen ? (
-          <ImagePanel
-            src={depthSrc}
-            label="Depth Map"
-            state={depthState}
-            {...depthActions}
-          />
-        ) : (
-          <>
-            {(imagePreviewMode === 'split' || imagePreviewMode === 'original') && (
-              <ImagePanel
-                src={activeImage.url}
-                label="Original Optical"
-                state={opticalState}
-                {...opticalActions}
-              />
-            )}
-            {imagePreviewMode === 'split' && (
-              <div
-                className={
-                  isVerticalSplit
-                    ? 'h-px w-full bg-zinc-800 shrink-0'
-                    : 'w-px h-full bg-zinc-800 shrink-0'
-                }
-              />
-            )}
-            {(imagePreviewMode === 'split' || imagePreviewMode === 'depth') && (
-              <ImagePanel
-                src={depthSrc}
-                label="Depth Map"
-                state={depthState}
-                {...depthActions}
-              />
-            )}
-          </>
-        )}
-      </div>
+        </div>
+      ) : (
+        /* Split window when depth map has been generated */
+        <div
+          className={`flex-1 w-full h-full flex min-h-0 min-w-0 relative overflow-hidden ${
+            isAnyFullscreen ? 'flex-col' : isVerticalSplit ? 'flex-col' : 'flex-row'
+          }`}
+        >
+          {isOpticalFullscreen ? (
+            <ImagePanel
+              src={activeImage.url}
+              label="Original Optical"
+              state={opticalState}
+              {...opticalActions}
+            />
+          ) : isDepthFullscreen ? (
+            <ImagePanel
+              src={depthUrl!}
+              label="Depth Map"
+              state={depthState}
+              {...depthActions}
+            />
+          ) : (
+            <>
+              {(imagePreviewMode === 'split' || imagePreviewMode === 'original') && (
+                <ImagePanel
+                  src={activeImage.url}
+                  label="Original Optical"
+                  state={opticalState}
+                  {...opticalActions}
+                />
+              )}
+              {imagePreviewMode === 'split' && (
+                <div
+                  className={
+                    isVerticalSplit
+                      ? 'h-px w-full bg-zinc-800 shrink-0'
+                      : 'w-px h-full bg-zinc-800 shrink-0'
+                  }
+                />
+              )}
+              {(imagePreviewMode === 'split' || imagePreviewMode === 'depth') && (
+                <ImagePanel
+                  src={depthUrl!}
+                  label="Depth Map"
+                  state={depthState}
+                  {...depthActions}
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 };

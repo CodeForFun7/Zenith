@@ -37,7 +37,10 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "python": "python"
+      "runtime": "runtime",
+      "python": "python",
+      "requirements": "requirements",
+      "models": "models"
     }
   }
 }

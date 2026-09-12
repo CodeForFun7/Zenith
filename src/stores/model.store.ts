@@ -3,15 +3,21 @@ import { ReconstructionModel } from '../types/model';
 import { MODEL_MANIFESTS } from '../services/model.service';
 import {
   checkRuntimeInstalled,
-  installRuntime,
-  installModelEnv,
-  downloadModelWeights,
   getModelInstallStatus,
-  RuntimeProgressEvent,
+  installModel,
+  cancelModelInstallation,
+  removeModel,
   ModelProgressEvent,
 } from '../services/runtime.service';
 
-export type InstallStep = 'idle' | 'installing_runtime' | 'creating_env' | 'downloading_weights' | 'done' | 'error';
+export type InstallStep =
+  | 'idle'
+  | 'checking_runtime'
+  | 'installing_deps'
+  | 'downloading'
+  | 'verifying'
+  | 'done'
+  | 'error';
 
 export interface ModelInstallProgress {
   step: InstallStep;
@@ -22,16 +28,17 @@ export interface ModelInstallProgress {
   totalBytes?: number;
 }
 
-
 export interface ExtendedModel extends ReconstructionModel {
   installProgress: ModelInstallProgress;
   runtimeInstalled: boolean;
   envInstalled: boolean;
   weightsInstalled: boolean;
   installError: string | null;
+  isAvailable: boolean;
 }
 
 function manifestToModel(m: typeof MODEL_MANIFESTS[0]): ExtendedModel {
+  const isV2 = m.id === 'depth-anything-v2' || m.id === 'depth-v2';
   return {
     id: m.id,
     name: m.name,
@@ -54,6 +61,7 @@ function manifestToModel(m: typeof MODEL_MANIFESTS[0]): ExtendedModel {
     envInstalled: false,
     weightsInstalled: false,
     installError: null,
+    isAvailable: isV2,
   };
 }
 
@@ -64,8 +72,8 @@ interface ModelState {
 
   selectModel: (id: string) => void;
   downloadModel: (id: string) => Promise<void>;
-  cancelInstall: (id: string) => void;
-  deleteModel: (id: string) => void;
+  cancelInstall: (id: string) => Promise<void>;
+  deleteModel: (id: string) => Promise<void>;
   refreshInstallStatus: (id: string) => Promise<void>;
   refreshAllStatus: () => Promise<void>;
 }
@@ -75,12 +83,12 @@ export const useModelStore = create<ModelState>((set, get) => ({
   selectedModelId: 'depth-anything-v2',
   globalRuntimeInstalled: false,
 
-
   selectModel: (id) => set({ selectedModelId: id }),
 
   refreshInstallStatus: async (id) => {
     const status = await getModelInstallStatus(id);
     if (!status) return;
+    const isInstalled = status.isInstalled ?? (status.weightsInstalled && status.envInstalled);
     set((state) => ({
       globalRuntimeInstalled: status.runtimeInstalled,
       models: state.models.map((m) =>
@@ -90,7 +98,12 @@ export const useModelStore = create<ModelState>((set, get) => ({
               runtimeInstalled: status.runtimeInstalled,
               envInstalled: status.envInstalled,
               weightsInstalled: status.weightsInstalled,
-              isInstalled: status.weightsInstalled && status.envInstalled,
+              isInstalled,
+              isDownloading: isInstalled ? false : (status.isDownloading ?? m.isDownloading),
+              downloadProgress: isInstalled ? 100 : m.downloadProgress,
+              installProgress: isInstalled
+                ? { step: 'done', message: 'Ready', percent: 100 }
+                : m.installProgress,
             }
           : m
       ),
@@ -98,6 +111,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
   },
 
   refreshAllStatus: async () => {
+    const runtimeInstalled = await checkRuntimeInstalled();
+    set({ globalRuntimeInstalled: runtimeInstalled });
     for (const m of get().models) {
       await get().refreshInstallStatus(m.id);
     }
@@ -105,10 +120,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
 
   downloadModel: async (id) => {
     const model = get().models.find((m) => m.id === id);
-    if (!model || model.isDownloading) return;
-
-    const manifest = MODEL_MANIFESTS.find((m) => m.id === id);
-    if (!manifest) return;
+    if (!model || model.isDownloading || !model.isAvailable) return;
 
     const setProgress = (
       step: InstallStep,
@@ -143,80 +155,72 @@ export const useModelStore = create<ModelState>((set, get) => ({
       }));
     };
 
-    // Step 1: Ensure Python runtime is installed
-    const runtimeInstalled = await checkRuntimeInstalled();
-    if (!runtimeInstalled) {
-      setProgress('installing_runtime', 'Installing Python 3.12 runtime…', 0);
-      const result = await installRuntime((evt: RuntimeProgressEvent) => {
-        setProgress('installing_runtime', evt.message, evt.percent);
-      });
-      if (!result.success) {
-        setProgress('error', result.message, 0, result.message);
-        return;
-      }
-    }
-    set({ globalRuntimeInstalled: true });
+    setProgress('downloading', 'Starting download pipeline...', 1);
 
-    // Step 2: Create model virtualenv
-    setProgress('creating_env', 'Creating model environment…', 5);
-    const envResult = await installModelEnv(id, (evt: ModelProgressEvent) => {
-      setProgress('creating_env', evt.message, Math.round(evt.percent * 0.4));
+    const result = await installModel(id, (evt: ModelProgressEvent) => {
+      const stage = (evt.stage || 'downloading') as InstallStep;
+      setProgress(
+        stage,
+        evt.message || 'Installing...',
+        Math.max(1, evt.percent),
+        undefined,
+        evt.downloadedStr,
+        evt.downloadedBytes,
+        evt.totalBytes
+      );
     });
-    if (!envResult.success) {
-      setProgress('error', envResult.message, 0, envResult.message);
+
+    if (!result.success) {
+      setProgress('error', result.message, 0, result.message);
       return;
     }
 
-    // Step 3: Download model weights
-    setProgress('downloading_weights', 'Connecting to download server…', 1);
-    const weightsResult = await downloadModelWeights(
-      id,
-      manifest.huggingfaceRepo,
-      (evt: ModelProgressEvent) => {
-        setProgress(
-          'downloading_weights',
-          evt.message || 'Downloading…',
-          Math.max(1, evt.percent),
-          undefined,
-          evt.downloadedStr,
-          evt.downloadedBytes,
-          evt.totalBytes
-        );
-      },
-      manifest.sha256
-    );
-
-    if (!weightsResult.success) {
-      setProgress('error', weightsResult.message, 0, weightsResult.message);
-      return;
-    }
-
-
-    setProgress('done', 'Model ready!', 100);
+    setProgress('done', 'Depth Anything V2 ready!', 100);
     set((state) => ({
       models: state.models.map((m) =>
         m.id === id
-          ? { ...m, isInstalled: true, weightsInstalled: true, envInstalled: true, runtimeInstalled: true }
+          ? {
+              ...m,
+              isInstalled: true,
+              weightsInstalled: true,
+              envInstalled: true,
+              runtimeInstalled: true,
+              isDownloading: false,
+              installError: null,
+            }
           : m
       ),
     }));
   },
 
-  cancelInstall: (id) => {
+  cancelInstall: async (id) => {
+    await cancelModelInstallation(id);
     set((state) => ({
       models: state.models.map((m) =>
         m.id === id
-          ? { ...m, isDownloading: false, downloadProgress: 0, installProgress: { step: 'idle', message: '', percent: 0 } }
+          ? {
+              ...m,
+              isDownloading: false,
+              downloadProgress: 0,
+              installProgress: { step: 'idle', message: 'Cancelled', percent: 0 },
+            }
           : m
       ),
     }));
   },
 
-  deleteModel: (id) => {
+  deleteModel: async (id) => {
+    await removeModel(id);
     set((state) => ({
       models: state.models.map((m) =>
         m.id === id
-          ? { ...m, isInstalled: false, weightsInstalled: false, downloadProgress: 0, installProgress: { step: 'idle', message: '', percent: 0 } }
+          ? {
+              ...m,
+              isInstalled: false,
+              weightsInstalled: false,
+              downloadProgress: 0,
+              installProgress: { step: 'idle', message: '', percent: 0 },
+            }
           : m
       ),
     }));

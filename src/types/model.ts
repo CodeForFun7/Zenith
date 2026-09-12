@@ -19,4 +19,5 @@ export interface ReconstructionModel {
   description: string;
   recommendedHardware: string;
   supportsNormals?: boolean;
+  isAvailable?: boolean;
 }

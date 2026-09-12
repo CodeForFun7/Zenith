@@ -2,14 +2,10 @@ import React from 'react';
 import { useViewerStore } from '../../stores/viewer.store';
 import { useRendererStore, OpenedRenderFile, normalizePath } from '../../stores/renderer.store';
 import { useUiStore } from '../../stores/ui.store';
+import { useGenerationStore } from '../../stores/generation.store';
 import { ViewerMode } from '../../types/viewer';
 import { Box, File, Sparkles, Download, FileBox, X } from 'lucide-react';
 
-const TYPE_ICONS: Record<string, React.ReactNode> = {
-  obj: <Box size={12} className="text-amber-400 shrink-0" />,
-  glb: <FileBox size={12} className="text-emerald-400 shrink-0" />,
-  ply: <Sparkles size={12} className="text-purple-400 shrink-0" />,
-};
 
 export const ViewerTabs: React.FC = () => {
   const { settings, setMode, loadedFilePath, setLoadedFile } = useViewerStore();
@@ -21,6 +17,18 @@ export const ViewerTabs: React.FC = () => {
     { id: 'pointcloud',   label: 'Point Cloud',  icon: <File size={12} /> },
     { id: 'geosplatting', label: 'Geo Splatting', icon: <Sparkles size={12} /> },
   ];
+
+  const handleModeTabClick = (tabId: ViewerMode) => {
+    setMode(tabId);
+    const { result } = useGenerationStore.getState();
+    if (result) {
+      if (tabId === 'geosplatting' && result.plyPath) {
+        setLoadedFile(result.plyPath, 'ply');
+      } else if (result.glbPath) {
+        setLoadedFile(result.glbPath, 'glb');
+      }
+    }
+  };
 
   const handleSelectFile = (file: OpenedRenderFile) => {
     selectFile(file.path);
@@ -68,15 +76,15 @@ export const ViewerTabs: React.FC = () => {
                   onClick={() => handleSelectFile(file)}
                   className={`group h-7 px-2.5 rounded flex items-center gap-2 cursor-pointer transition-all text-[11px] font-mono border ${
                     isSelected
-                      ? 'bg-zinc-800 text-white border-zinc-600 font-medium'
-                      : 'bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border-zinc-800/80'
+                      ? 'bg-zinc-800 text-white border-zinc-500 font-medium'
+                      : 'bg-zinc-900/80 text-white hover:bg-zinc-800 border-zinc-800'
                   }`}
                 >
-                  {TYPE_ICONS[file.type] ?? <File size={12} className="text-zinc-400" />}
-                  <span className="truncate max-w-[150px]">{file.name}</span>
+                  <FileBox size={12} className="text-white shrink-0" />
+                  <span className="truncate max-w-37.5 text-white font-medium">{file.name}</span>
                   <button
                     onClick={(e) => handleCloseFile(e, file.path)}
-                    className="p-0.5 rounded text-zinc-500 hover:text-rose-400 hover:bg-zinc-700/50 transition-colors"
+                    className="p-0.5 rounded text-zinc-400 hover:text-rose-400 hover:bg-zinc-700/50 transition-colors"
                     title={`Close ${file.name}`}
                   >
                     <X size={11} />
@@ -95,7 +103,7 @@ export const ViewerTabs: React.FC = () => {
             return (
               <button
                 key={tab.id}
-                onClick={() => setMode(tab.id)}
+                onClick={() => handleModeTabClick(tab.id)}
                 className={`h-7 px-3 rounded flex items-center gap-1.5 font-medium transition-all text-[11px] font-mono tracking-wide ${
                   isActive
                     ? 'bg-zinc-800 text-white border border-zinc-600'

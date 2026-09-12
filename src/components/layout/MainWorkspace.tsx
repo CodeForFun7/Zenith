@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useImageStore } from '../../stores/image.store';
 import { useViewerStore } from '../../stores/viewer.store';
 import { useUiStore } from '../../stores/ui.store';
-import { useGenerationStore } from '../../stores/generation.store';
 import { ImageDropzone } from '../image-input/ImageDropzone';
 import { ImageGallery } from '../image-input/ImageGallery';
 import { ImageComparisonViewer } from '../image-input/ImageComparisonViewer';
@@ -10,21 +9,13 @@ import { ViewerTabs } from '../viewer/ViewerTabs';
 import { ThreeCanvas } from '../viewer/ThreeCanvas';
 import { ViewerControls } from '../viewer/ViewerControls';
 import { ReliefControlPanel } from '../viewer/ReliefControlPanel';
-import { DepthMapViewer } from '../viewers/DepthMapViewer';
-import { TerrainViewer } from '../viewers/TerrainViewer';
-import { PointCloudViewer } from '../viewers/PointCloudViewer';
-import { RotateCcw, Box, Sparkles } from 'lucide-react';
-
-type ResultTab = 'glb' | 'ply';
 
 export const MainWorkspace: React.FC = () => {
   const { images } = useImageStore();
-  const { isFullscreen } = useViewerStore();
-  const { splitOrientation } = useUiStore();
-  const { result, resetResult } = useGenerationStore();
+  const { isFullscreen: isViewerFullscreen } = useViewerStore();
+  const { splitOrientation, isImagePreviewFullscreen } = useUiStore();
   const [splitRatio, setSplitRatio] = useState(33);
   const [isResizing, setIsResizing] = useState(false);
-  const [resultTab, setResultTab] = useState<ResultTab>('glb');
   const containerRef = useRef<HTMLDivElement>(null);
 
   const handleMouseMove = useCallback(
@@ -60,9 +51,12 @@ export const MainWorkspace: React.FC = () => {
   const ImageSection = (
     <div
       className="flex flex-col min-h-0 min-w-0 overflow-hidden shrink-0"
-      style={splitOrientation === 'vertical'
-        ? { width: `${splitRatio}%`, height: '100%' }
-        : { height: `${splitRatio}%` }
+      style={
+        isImagePreviewFullscreen
+          ? { width: '100%', height: '100%', position: 'absolute', inset: 0, zIndex: 40 }
+          : splitOrientation === 'vertical'
+          ? { width: `${splitRatio}%`, height: '100%' }
+          : { height: `${splitRatio}%` }
       }
     >
       {images.length === 0 ? (
@@ -91,92 +85,17 @@ export const MainWorkspace: React.FC = () => {
     </div>
   );
 
-  // ------------------------------------------------------------------ //
-  // Result area — shown when generation is complete
-  // ------------------------------------------------------------------ //
-  const ResultSection = result ? (
-    <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-zinc-950">
-      {/* Result header */}
-      <div className="h-9 px-3 bg-zinc-950 border-b border-zinc-800 flex items-center justify-between shrink-0 select-none">
-        <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">Generation Output</span>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono text-zinc-600">{result.durationSeconds.toFixed(1)}s</span>
-          <button
-            onClick={resetResult}
-            className="flex items-center gap-1 text-[10px] font-mono text-zinc-600 hover:text-zinc-300 px-1.5 py-0.5 rounded hover:bg-zinc-800 transition-colors"
-            title="Clear results"
-          >
-            <RotateCcw size={10} />
-            Clear
-          </button>
-        </div>
-      </div>
-
-      {/* Upper half — Depth Map */}
-      <div className="flex flex-col border-b border-zinc-800" style={{ height: '45%' }}>
-        <div className="px-3 py-1 bg-zinc-900/60 border-b border-zinc-800/60 flex items-center shrink-0">
-          <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest">Depth Map</span>
-        </div>
-        <DepthMapViewer depthPngPath={result.depthPngPath || null} />
-      </div>
-
-      {/* Lower half — 3D Render / Point Cloud tabs */}
-      <div className="flex flex-col flex-1 min-h-0">
-        <div className="px-2 py-1 bg-zinc-900/60 border-b border-zinc-800/60 flex items-center gap-1 shrink-0">
-          <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest mr-2">Render</span>
-          <button
-            onClick={() => setResultTab('glb')}
-            className={`flex items-center gap-1 h-6 px-2 rounded text-[10px] font-mono transition-colors ${
-              resultTab === 'glb'
-                ? 'bg-zinc-800 text-white border border-zinc-600'
-                : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 border border-transparent'
-            }`}
-          >
-            <Box size={10} />
-            3D Model
-          </button>
-          <button
-            onClick={() => setResultTab('ply')}
-            className={`flex items-center gap-1 h-6 px-2 rounded text-[10px] font-mono transition-colors ${
-              resultTab === 'ply'
-                ? 'bg-zinc-800 text-white border border-zinc-600'
-                : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 border border-transparent'
-            }`}
-          >
-            <Sparkles size={10} />
-            Point Cloud
-          </button>
-        </div>
-
-        {resultTab === 'glb' ? (
-          <TerrainViewer glbPath={result.glbPath || null} />
-        ) : (
-          <PointCloudViewer plyPath={result.plyPath || null} />
-        )}
-      </div>
-    </div>
-  ) : null;
-
-  // ------------------------------------------------------------------ //
-  // Standard viewer section (no result or result cleared)
-  // ------------------------------------------------------------------ //
   const ViewerSection = (
     <div
       className="flex-1 flex flex-col min-h-0 min-w-0 relative overflow-hidden bg-zinc-950"
-      style={isFullscreen ? { position: 'absolute', inset: 0, zIndex: 50 } : undefined}
+      style={isViewerFullscreen ? { position: 'absolute', inset: 0, zIndex: 50 } : undefined}
     >
-      {result ? (
-        ResultSection
-      ) : (
-        <>
-          <ViewerTabs />
-          <div className="relative flex-1 min-h-0 overflow-hidden">
-            <ThreeCanvas />
-            <ViewerControls />
-            <ReliefControlPanel />
-          </div>
-        </>
-      )}
+      <ViewerTabs />
+      <div className="relative flex-1 min-h-0 overflow-hidden">
+        <ThreeCanvas />
+        <ViewerControls />
+        <ReliefControlPanel />
+      </div>
     </div>
   );
 
@@ -187,9 +106,9 @@ export const MainWorkspace: React.FC = () => {
         splitOrientation === 'vertical' ? 'flex flex-row' : 'flex flex-col'
       }`}
     >
-      {!isFullscreen && ImageSection}
-      {!isFullscreen && Divider}
-      {ViewerSection}
+      {!isViewerFullscreen && ImageSection}
+      {!isViewerFullscreen && !isImagePreviewFullscreen && Divider}
+      {!isImagePreviewFullscreen && ViewerSection}
     </main>
   );
 };

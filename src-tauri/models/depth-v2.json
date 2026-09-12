@@ -1,0 +1,17 @@
+{
+  "id": "depth-v2",
+  "name": "Depth Anything V2",
+  "version": "1.0.0",
+  "variant": "vitg",
+  "python_version": "3.12",
+  "requirements": "depth-v2.txt",
+  "entrypoint": "inference.py",
+  "model_files": [
+    {
+      "filename": "depth_anything_v2_vitg_fp32.safetensors",
+      "url": "https://huggingface.co/Nap/depth_anything_v2_vitg/resolve/main/depth_anything_v2_vitg_fp32.safetensors",
+      "size": 5032597180,
+      "sha256": "fe4a9216b261e676f549609f2f2316faabb0ea6a516073f1f22b5afdcf91d515"
+    }
+  ]
+}

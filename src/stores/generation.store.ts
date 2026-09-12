@@ -83,12 +83,14 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
         }
       );
 
-      // Update the active image with real depth map so split window displays it
+      // Update the active image with real depth map and 3D paths so split window & viewer display them
+      useImageStore.getState().updateImage(activeImage.id, {
+        depthUrl: result.depthMapUrl || undefined,
+        glbPath: result.glbPath || undefined,
+        plyPath: result.plyPath || undefined,
+        status: 'processed',
+      });
       if (result.depthMapUrl) {
-        useImageStore.getState().updateImage(activeImage.id, {
-          depthUrl: result.depthMapUrl,
-          status: 'processed',
-        });
         useUiStore.getState().setImagePreviewMode('split');
       }
 

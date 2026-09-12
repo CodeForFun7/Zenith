@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { SatelliteImage, ImageComparisonState } from '../types/image';
+import { useViewerStore } from './viewer.store';
 
 interface ImageState {
   images: SatelliteImage[];
@@ -39,10 +40,20 @@ export const useImageStore = create<ImageState>((set, _get) => ({
           (img.url && image.url && img.url === image.url)
       );
       if (existingIndex !== -1) {
-        // Image already exists: select existing without duplicating
+        const existing = state.images[existingIndex];
+        if (existing.glbPath) {
+          useViewerStore.getState().setLoadedFile(existing.glbPath, 'glb');
+        } else {
+          useViewerStore.getState().setLoadedFile(null, null);
+        }
         return {
-          selectedImageId: state.images[existingIndex].id,
+          selectedImageId: existing.id,
         };
+      }
+      if (image.glbPath) {
+        useViewerStore.getState().setLoadedFile(image.glbPath, 'glb');
+      } else {
+        useViewerStore.getState().setLoadedFile(null, null);
       }
       return {
         images: [image, ...state.images],
@@ -63,6 +74,16 @@ export const useImageStore = create<ImageState>((set, _get) => ({
       const nextSelected = state.selectedImageId === id
         ? (remaining.length > 0 ? remaining[0].id : null)
         : state.selectedImageId;
+      if (!nextSelected) {
+        useViewerStore.getState().setLoadedFile(null, null);
+      } else {
+        const nextImg = remaining.find((img) => img.id === nextSelected);
+        if (nextImg?.glbPath) {
+          useViewerStore.getState().setLoadedFile(nextImg.glbPath, 'glb');
+        } else {
+          useViewerStore.getState().setLoadedFile(null, null);
+        }
+      }
       return {
         images: remaining,
         selectedImageId: nextSelected,
@@ -72,6 +93,12 @@ export const useImageStore = create<ImageState>((set, _get) => ({
 
   selectImage: (id) => {
     set({ selectedImageId: id });
+    const target = _get().images.find((img) => img.id === id);
+    if (target?.glbPath) {
+      useViewerStore.getState().setLoadedFile(target.glbPath, 'glb');
+    } else {
+      useViewerStore.getState().setLoadedFile(null, null);
+    }
   },
 
   updateComparisonState: (partial) => {
@@ -81,6 +108,7 @@ export const useImageStore = create<ImageState>((set, _get) => ({
   },
 
   clearAllImages: () => {
+    useViewerStore.getState().setLoadedFile(null, null);
     set({ images: [], selectedImageId: null });
   },
 }));

@@ -3,6 +3,7 @@ import { useViewerStore } from '../../stores/viewer.store';
 import { useRendererStore, OpenedRenderFile, normalizePath } from '../../stores/renderer.store';
 import { useUiStore } from '../../stores/ui.store';
 import { useGenerationStore } from '../../stores/generation.store';
+import { useImageStore } from '../../stores/image.store';
 import { ViewerMode } from '../../types/viewer';
 import { Box, File, Sparkles, Download, FileBox, X } from 'lucide-react';
 
@@ -21,12 +22,16 @@ export const ViewerTabs: React.FC = () => {
   const handleModeTabClick = (tabId: ViewerMode) => {
     setMode(tabId);
     const { result } = useGenerationStore.getState();
-    if (result) {
-      if (tabId === 'geosplatting' && result.plyPath) {
-        setLoadedFile(result.plyPath, 'ply');
-      } else if (result.glbPath) {
-        setLoadedFile(result.glbPath, 'glb');
-      }
+    const { images, selectedImageId } = useImageStore.getState();
+    const activeImage = images.find((i) => i.id === selectedImageId);
+    const hasMatch = result && activeImage && result.imageId === activeImage.id;
+    const plyPath = activeImage?.plyPath || (hasMatch ? result.plyPath : undefined);
+    const glbPath = activeImage?.glbPath || (hasMatch ? result.glbPath : undefined);
+
+    if (tabId === 'geosplatting' && plyPath) {
+      setLoadedFile(plyPath, 'ply');
+    } else if (glbPath) {
+      setLoadedFile(glbPath, 'glb');
     }
   };
 

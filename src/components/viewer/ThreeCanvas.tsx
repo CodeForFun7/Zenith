@@ -9,7 +9,7 @@ import { useRendererStore } from '../../stores/renderer.store';
 import { useImageStore } from '../../stores/image.store';
 import { useGenerationStore } from '../../stores/generation.store';
 import { useUiStore } from '../../stores/ui.store';
-import { extractElevationFromImage, ElevationMap } from '../../utils/geometry.utils';
+import { ElevationMap } from '../../utils/geometry.utils';
 import { callTauriCommand } from '../../services/tauri.service';
 
 const SUPPORTED_RENDERER_EXTENSIONS = new Set(['obj', 'glb', 'ply']);
@@ -342,15 +342,15 @@ export const ThreeCanvas: React.FC = () => {
   const { result } = useGenerationStore();
   const { workspace } = useUiStore();
 
-  const activeFilePath =
-    loadedFilePath ||
-    selectedFilePath ||
-    (result
-      ? settings.mode === 'geosplatting'
-        ? result.plyPath || result.glbPath
-        : result.glbPath || result.plyPath
-      : null);
   const activeImage = images.find((i) => i.id === selectedImageId);
+  const isMatchingResult = Boolean(result && activeImage && result.imageId === activeImage.id);
+
+  const activeFilePath = workspace === 'renderer'
+    ? loadedFilePath || selectedFilePath
+    : (settings.mode === 'geosplatting'
+        ? (activeImage?.plyPath || (isMatchingResult ? result?.plyPath : null))
+        : (activeImage?.glbPath || (isMatchingResult ? result?.glbPath : null))
+      ) || (loadedFilePath ? loadedFilePath : null);
 
   // Keep references to scene objects
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -843,31 +843,6 @@ export const ThreeCanvas: React.FC = () => {
         return;
       }
 
-      // Generator workspace fallback (when viewing imported satellite images)
-      if (activeImage) {
-        const imageUrl = activeImage.depthUrl || activeImage.url;
-        if (imageUrl) {
-          clearRenderedObjects();
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => {
-            if (isCancelled) return;
-            const tex = new THREE.Texture(img);
-            tex.needsUpdate = true;
-            tex.colorSpace = THREE.SRGBColorSpace;
-            tex.wrapS = THREE.ClampToEdgeWrapping;
-            tex.wrapT = THREE.ClampToEdgeWrapping;
-            textureRef.current = tex;
-
-            const elev = extractElevationFromImage(img, 128, 128);
-            elevationMapRef.current = elev;
-            rebuildTerrainFromCache();
-          };
-          img.src = imageUrl;
-          return;
-        }
-      }
-
       // Clear everything if no file/image
       clearRenderedObjects();
       elevationMapRef.current = null;
@@ -879,7 +854,7 @@ export const ThreeCanvas: React.FC = () => {
     return () => {
       isCancelled = true;
     };
-  }, [activeFilePath, settings.mode, activeImage?.url, activeImage?.depthUrl, result?.id, workspace]);
+  }, [activeFilePath, settings.mode, activeImage?.id, activeImage?.glbPath, activeImage?.plyPath, workspace]);
 
   // Update wireframe on custom 3D model
   useEffect(() => {

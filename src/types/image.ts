@@ -5,6 +5,8 @@ export interface SatelliteImage {
   /** Absolute filesystem path — required for real inference, absent for preset/data-URL images */
   path?: string;
   depthUrl?: string;
+  glbPath?: string;
+  plyPath?: string;
   sizeBytes: number;
   width: number;
   height: number;

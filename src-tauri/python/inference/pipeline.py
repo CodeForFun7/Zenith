@@ -136,9 +136,8 @@ def run_pipeline(
 
 
 def _depth_to_uint8(depth: np.ndarray) -> np.ndarray:
-    """Normalise depth to [0,255] uint8."""
-    d_min, d_max = float(depth.min()), float(depth.max())
-    if d_max - d_min < 1e-6:
-        d_max = d_min + 1.0
-    depth_norm = (depth - d_min) / (d_max - d_min)
-    return (depth_norm * 255).astype(np.uint8)
+    """Normalise depth to [0,255] uint8 using robust percentile clipping."""
+    p1, p99 = np.percentile(depth, 1), np.percentile(depth, 99)
+    disp_clipped = np.clip(depth, p1, p99)
+    disp_norm = (disp_clipped - p1) / (p99 - p1 + 1e-8)
+    return (disp_norm * 255.0).astype(np.uint8)

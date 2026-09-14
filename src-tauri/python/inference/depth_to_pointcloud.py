@@ -18,6 +18,9 @@ def depth_to_pointcloud(
     *,
     focal_length_px: float | None = None,
     max_points: int = 4_000_000,
+    depth_scale: float = 0.35,
+    z_base: float = 2.0,
+    elevation_scale: float | None = None,
 ) -> None:
     """
     Convert a depth map to a coloured PLY point cloud.
@@ -25,7 +28,7 @@ def depth_to_pointcloud(
     Parameters
     ----------
     depth:
-        HxW float32 depth array (arbitrary units).
+        HxW float32 depth array (disparity units).
     color_image:
         HxW x3 BGR image (same spatial resolution as depth).
     output_ply_path:
@@ -35,7 +38,16 @@ def depth_to_pointcloud(
         max(H, W) (reasonable estimate for a 60-degree FoV).
     max_points:
         Subsample if the image produces more than this many valid points.
+    depth_scale:
+        Linear depth relief scale factor (default: 0.35).
+    z_base:
+        Base distance in front of virtual camera (default: 2.0).
+    elevation_scale:
+        Legacy alias for depth_scale.
     """
+    if elevation_scale is not None:
+        depth_scale = elevation_scale
+
     h, w = depth.shape
     if focal_length_px is None:
         focal_length_px = max(h, w)
@@ -43,20 +55,21 @@ def depth_to_pointcloud(
     cx, cy = w / 2.0, h / 2.0
     f = focal_length_px
 
-    # Normalise depth to [0, 1] relative range then scale to reasonable metric-like units
-    d_min, d_max = float(depth.min()), float(depth.max())
-    if d_max - d_min < 1e-6:
-        d_max = d_min + 1.0
-    depth_norm = (depth - d_min) / (d_max - d_min)  # [0, 1]
+    # Robust 1st and 99th percentile clipping
+    p1, p99 = np.percentile(depth, 1), np.percentile(depth, 99)
+    disp_clipped = np.clip(depth, p1, p99)
+    disp_norm = (disp_clipped - p1) / (p99 - p1 + 1e-8)
 
-    # Back-project to 3-D
+    # Horizontal coordinates on the ground plane (X = East-West, Z = North-South)
     ys, xs = np.meshgrid(np.arange(h), np.arange(w), indexing="ij")
-    z = depth_norm.astype(np.float32)
-    x = (xs - cx) / f * z
-    y = (ys - cy) / f * z
+    x = ((xs - cx) / f * z_base).astype(np.float32)
+    z = ((ys - cy) / f * z_base).astype(np.float32)
 
-    # Filter out near-zero (background / invalid) depth
-    mask = z > 0.01
+    # Vertical elevation pointing UP along Y axis
+    y = (disp_norm * depth_scale).astype(np.float32)
+
+    # Filter out invalid / non-finite points
+    mask = np.isfinite(x) & np.isfinite(y) & np.isfinite(z)
     x, y, z = x[mask], y[mask], z[mask]
 
     # Colour (BGR -> RGB)

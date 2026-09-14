@@ -21,7 +21,9 @@ def depth_to_glb(
     stride: int = 1,
     focal_length_px: float | None = None,
     max_points: int = 2_000_000,
-    elevation_scale: float = 1.0,
+    depth_scale: float = 0.35,
+    z_base: float = 2.0,
+    elevation_scale: float | None = None,
 ) -> None:
     """
     Build a 3D point cloud from depth and color image, exporting to binary GLB (glTF 2.0).
@@ -29,7 +31,7 @@ def depth_to_glb(
     Parameters
     ----------
     depth:
-        HxW float32 depth array.
+        HxW float32 depth array (disparity units).
     color_image:
         HxW x3 BGR image used as vertex colours.
     output_glb_path:
@@ -40,9 +42,16 @@ def depth_to_glb(
         Camera focal length in pixels. Defaults to max(h, w).
     max_points:
         Maximum points to export in the GLB point cloud.
+    depth_scale:
+        Linear depth relief scale factor (default: 0.35).
+    z_base:
+        Base distance in front of virtual camera (default: 2.0).
     elevation_scale:
-        Scale multiplier for depth.
+        Legacy alias for depth_scale.
     """
+    if elevation_scale is not None:
+        depth_scale = elevation_scale
+
     h, w = depth.shape
     if focal_length_px is None:
         focal_length_px = max(h, w)
@@ -50,31 +59,33 @@ def depth_to_glb(
     cx, cy = w / 2.0, h / 2.0
     f = float(focal_length_px)
 
-    # Normalise depth to [0, 1]
-    d_min, d_max = float(depth.min()), float(depth.max())
-    if d_max - d_min < 1e-6:
-        d_max = d_min + 1.0
-    depth_norm = (depth - d_min) / (d_max - d_min)
+    # Robust 1st and 99th percentile clipping
+    p1, p99 = np.percentile(depth, 1), np.percentile(depth, 99)
+    disp_clipped = np.clip(depth, p1, p99)
+    disp_norm = (disp_clipped - p1) / (p99 - p1 + 1e-8)
 
     # Sample grid
     if stride > 1:
         ys = np.arange(0, h, stride)
         xs = np.arange(0, w, stride)
         yg, xg = np.meshgrid(ys, xs, indexing="ij")
-        z = (depth_norm[yg, xg] * elevation_scale).astype(np.float32)
+        cur_disp = disp_norm[yg, xg]
         rgb_full = cv2.cvtColor(color_image, cv2.COLOR_BGR2RGB)
         rgb = rgb_full[yg, xg]
     else:
         ys, xs = np.meshgrid(np.arange(h), np.arange(w), indexing="ij")
-        z = (depth_norm * elevation_scale).astype(np.float32)
+        cur_disp = disp_norm
         rgb = cv2.cvtColor(color_image, cv2.COLOR_BGR2RGB)
 
-    # Back-project to 3-D camera coordinates (pinhole camera model)
-    x = ((xs - cx) / f * z).astype(np.float32)
-    y = (- (ys - cy) / f * z).astype(np.float32)  # Y up in standard 3D space
+    # Horizontal coordinates on the ground plane (X = East-West, Z = North-South)
+    x = ((xs - cx) / f * z_base).astype(np.float32)
+    z = ((ys - cy) / f * z_base).astype(np.float32)
 
-    # Filter out near-zero (background / invalid) depth
-    mask = z.ravel() > 0.01
+    # Vertical elevation pointing UP along Y axis
+    y = (cur_disp * depth_scale).astype(np.float32)
+
+    # Filter out invalid / non-finite points
+    mask = np.isfinite(x.ravel()) & np.isfinite(y.ravel()) & np.isfinite(z.ravel())
     x_pts = x.ravel()[mask]
     y_pts = y.ravel()[mask]
     z_pts = z.ravel()[mask]

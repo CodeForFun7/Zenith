@@ -120,11 +120,10 @@ def run_depth_v2_inference(
         progress_fn("Saving depth map (depth.png)...", 0.70)
 
     depth_path = os.path.join(output_dir, "depth.png")
-    d_min, d_max = float(depth.min()), float(depth.max())
-    if d_max - d_min < 1e-6:
-        d_max = d_min + 1.0
-    depth_norm = (depth - d_min) / (d_max - d_min)
-    depth_uint8 = (depth_norm * 255.0).astype(np.uint8)
+    p1, p99 = np.percentile(depth, 1), np.percentile(depth, 99)
+    disp_clipped = np.clip(depth, p1, p99)
+    disp_norm = (disp_clipped - p1) / (p99 - p1 + 1e-8)
+    depth_uint8 = (disp_norm * 255.0).astype(np.uint8)
     cv2.imwrite(depth_path, depth_uint8)
 
     # 2. Generate terrain.ply

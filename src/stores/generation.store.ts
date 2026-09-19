@@ -4,7 +4,6 @@ import { runGenerationPipeline } from '../services/generation.service';
 import { useImageStore } from './image.store';
 import { useModelStore } from './model.store';
 import { useViewerStore } from './viewer.store';
-import { useRendererStore } from './renderer.store';
 import { useUiStore } from './ui.store';
 
 interface GenerationState {
@@ -94,22 +93,10 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
         useUiStore.getState().setImagePreviewMode('split');
       }
 
-      // Automatically render the generated 3D model (.glb) in the 3D renderer and render workspace
+      // Display the result in the generation workspace only. The standalone renderer
+      // owns its own file selection and must remain empty until the user opens a file.
       if (result.glbPath) {
         useViewerStore.getState().setLoadedFile(result.glbPath, 'glb');
-        useRendererStore.getState().openFile({
-          path: result.glbPath,
-          name: `${activeImage.name.replace(/\.[^/.]+$/, '')}_terrain.glb`,
-          type: 'glb',
-        });
-        useRendererStore.getState().selectFile(result.glbPath);
-      }
-      if (result.plyPath) {
-        useRendererStore.getState().openFile({
-          path: result.plyPath,
-          name: `${activeImage.name.replace(/\.[^/.]+$/, '')}_terrain.ply`,
-          type: 'ply',
-        });
       }
 
       set({

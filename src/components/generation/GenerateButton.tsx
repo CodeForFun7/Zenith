@@ -6,10 +6,21 @@ import { useUiStore } from '../../stores/ui.store';
 import { Play, Loader2, Check } from 'lucide-react';
 
 export const GenerateButton: React.FC = () => {
-  const { status, progress, startGeneration, cancelGeneration } = useGenerationStore();
-  const { images } = useImageStore();
+  const { status, progress, startGeneration, cancelGeneration, result } = useGenerationStore();
+  const { images, selectedImageId } = useImageStore();
   const { selectedModelId, models } = useModelStore();
   const { addToast } = useUiStore();
+
+  const activeImage = images.find((i) => i.id === selectedImageId) || images[0];
+
+  const hasGeneratedPointCloud = Boolean(
+    activeImage && (
+      activeImage.glbPath ||
+      activeImage.plyPath ||
+      activeImage.status === 'processed' ||
+      (result && result.imageId === activeImage.id && status === 'completed')
+    )
+  );
 
   const isProcessing =
     status !== 'idle' && status !== 'completed' && status !== 'failed';
@@ -55,7 +66,7 @@ export const GenerateButton: React.FC = () => {
     );
   }
 
-  if (status === 'completed') {
+  if (hasGeneratedPointCloud) {
     return (
       <button
         onClick={handleClick}

@@ -3,7 +3,7 @@ import { useImageStore } from '../../stores/image.store';
 import { useUiStore } from '../../stores/ui.store';
 import { useGenerationStore } from '../../stores/generation.store';
 import { GenerateButton } from '../generation/GenerateButton';
-import { ZoomIn, ZoomOut, RotateCcw, Layers, Maximize, Minimize } from 'lucide-react';
+import { ZoomIn, ZoomOut, RotateCcw, Layers, Maximize, Minimize, Maximize2, Minimize2 } from 'lucide-react';
 
 interface PanelState {
   zoom: number;
@@ -41,10 +41,10 @@ const ImagePanel: React.FC<{
       {showFullscreenButton && (
         <button
           onClick={onToggleFullscreen}
-          className="absolute top-2 right-2 z-10 p-1.5 rounded bg-zinc-900/80 border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+          className="absolute top-2 right-2 z-10 p-1.5 rounded bg-zinc-900/80 border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800"
           title={state.isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
         >
-          {state.isFullscreen ? <Minimize size={13} /> : <Maximize size={13} />}
+          {state.isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
         </button>
       )}
       {/* Image */}
@@ -53,7 +53,7 @@ const ImagePanel: React.FC<{
           src={src}
           alt={label}
           className="max-h-full max-w-full object-contain pointer-events-none select-none"
-          style={{ transform: `scale(${state.zoom / 100})`, transition: 'transform 0.15s ease-out' }}
+          style={{ transform: `scale(${state.zoom / 100})` }}
         />
       </div>
       {/* Zoom controls */}

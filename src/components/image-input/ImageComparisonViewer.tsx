@@ -20,7 +20,17 @@ const ImagePanel: React.FC<{
   onZoomOut: () => void;
   onZoomReset: () => void;
   onToggleFullscreen: () => void;
-}> = ({ src, label, state, onZoomIn, onZoomOut, onZoomReset, onToggleFullscreen }) => {
+  showFullscreenButton?: boolean;
+}> = ({
+  src,
+  label,
+  state,
+  onZoomIn,
+  onZoomOut,
+  onZoomReset,
+  onToggleFullscreen,
+  showFullscreenButton = true,
+}) => {
   return (
     <div className="relative flex-1 w-full h-full flex flex-col min-h-0 min-w-0 bg-[#07080b] border-zinc-800 overflow-hidden select-none">
       {/* Label */}
@@ -28,13 +38,15 @@ const ImagePanel: React.FC<{
         {label}
       </div>
       {/* Fullscreen button */}
-      <button
-        onClick={onToggleFullscreen}
-        className="absolute top-2 right-2 z-10 p-1.5 rounded bg-zinc-900/80 border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-        title={state.isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-      >
-        {state.isFullscreen ? <Minimize size={13} /> : <Maximize size={13} />}
-      </button>
+      {showFullscreenButton && (
+        <button
+          onClick={onToggleFullscreen}
+          className="absolute top-2 right-2 z-10 p-1.5 rounded bg-zinc-900/80 border border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+          title={state.isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+        >
+          {state.isFullscreen ? <Minimize size={13} /> : <Maximize size={13} />}
+        </button>
+      )}
       {/* Image */}
       <div className="flex-1 w-full h-full flex items-center justify-center p-4 overflow-hidden">
         <img
@@ -133,6 +145,7 @@ export const ImageComparisonViewer: React.FC = () => {
             src={activeImage.url}
             label="Original Optical"
             state={opticalState}
+            showFullscreenButton={false}
             {...opticalActions}
           />
         </div>

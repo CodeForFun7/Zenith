@@ -49,8 +49,9 @@ export const ViewerTabs: React.FC = () => {
     const remaining = openedFiles.filter((f) => normalizePath(f.path) !== norm);
     closeFile(path);
 
-    const activePath = loadedFilePath || selectedFilePath;
-    if (activePath && normalizePath(activePath) === norm) {
+    const isClosingActiveFile = [loadedFilePath, selectedFilePath]
+      .some((activePath) => activePath && normalizePath(activePath) === norm);
+    if (isClosingActiveFile) {
       if (remaining.length > 0) {
         const next = remaining[remaining.length - 1];
         selectFile(next.path);

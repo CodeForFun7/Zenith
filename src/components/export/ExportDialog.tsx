@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { useUiStore } from '../../stores/ui.store';
 import { useViewerStore } from '../../stores/viewer.store';
 import { useImageStore } from '../../stores/image.store';
+import { useGenerationStore } from '../../stores/generation.store';
 import { exportMultipleFormats, ExportFormat } from '../../services/export.service';
 import { openSaveFolderDialog } from '../../services/runtime.service';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { Download, Box, Cloud, Sparkles, FolderOpen, CheckSquare, Square } from 'lucide-react';
+import { Download, Box, Cloud, Sparkles, FolderOpen, CheckSquare, Square, Image as ImageIcon } from 'lucide-react';
 
 const ALL_FORMATS: { format: ExportFormat; label: string; category: string; icon: React.ReactNode }[] = [
   { format: 'glb', label: '.glb', category: '3D Mesh', icon: <Box size={12} /> },
@@ -16,13 +17,18 @@ const ALL_FORMATS: { format: ExportFormat; label: string; category: string; icon
   { format: 'ply', label: '.ply', category: 'Point Cloud', icon: <Cloud size={12} /> },
   { format: 'xyz', label: '.xyz', category: 'Point Cloud', icon: <Cloud size={12} /> },
   { format: 'splat', label: '.splat', category: 'Gaussian Splat', icon: <Sparkles size={12} /> },
+  { format: 'png', label: '.png', category: 'Depth Map', icon: <ImageIcon size={12} /> },
+  { format: 'jpg', label: '.jpg', category: 'Depth Map', icon: <ImageIcon size={12} /> },
+  { format: 'jpeg', label: '.jpeg', category: 'Depth Map', icon: <ImageIcon size={12} /> },
 ];
 
 export const ExportDialog: React.FC = () => {
   const { isExportModalOpen, setExportModalOpen, addToast } = useUiStore();
   const { settings } = useViewerStore();
   const { images, selectedImageId } = useImageStore();
+  const { result } = useGenerationStore();
   const activeImage = images.find((i) => i.id === selectedImageId) || images[0];
+  const activeResult = result?.imageId === activeImage?.id ? result : null;
 
   const [selectedFormats, setSelectedFormats] = useState<Set<ExportFormat>>(new Set(['glb']));
   const [filename, setFilename] = useState(
@@ -55,20 +61,30 @@ export const ExportDialog: React.FC = () => {
       return;
     }
     setIsExporting(true);
-    const res = await exportMultipleFormats({
-      formats: Array.from(selectedFormats),
-      baseFilename: filename || 'reconstruction',
-      includeTexture,
-      reliefScale: settings.reliefScale,
-      baseThickness: settings.stlBaseThickness,
-      outputDir,
-    });
-    setIsExporting(false);
-    if (res.success) {
-      addToast(res.message, 'success');
-      setExportModalOpen(false);
-    } else {
-      addToast(res.message, 'error');
+    try {
+      const res = await exportMultipleFormats({
+        formats: Array.from(selectedFormats),
+        baseFilename: filename || 'reconstruction',
+        includeTexture,
+        reliefScale: settings.reliefScale,
+        baseThickness: settings.stlBaseThickness,
+        outputDir,
+        depthUrl: activeImage?.depthUrl || activeResult?.depthMapUrl,
+        depthPngPath: activeResult?.depthPngPath,
+        glbPath: activeImage?.glbPath || activeResult?.glbPath,
+        plyPath: activeImage?.plyPath || activeResult?.plyPath,
+      });
+      if (res.success) {
+        addToast(res.message, 'success');
+        setExportModalOpen(false);
+      } else {
+        addToast(res.message, 'error');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      addToast(`Export failed: ${message}`, 'error');
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -79,7 +95,7 @@ export const ExportDialog: React.FC = () => {
     <Modal
       isOpen={isExportModalOpen}
       onClose={() => setExportModalOpen(false)}
-      title="Export 3D Assets"
+      title="Export 3D Assets & Depth Maps"
       subtitle="Select one or more formats and an output folder"
       maxWidth="max-w-lg"
     >

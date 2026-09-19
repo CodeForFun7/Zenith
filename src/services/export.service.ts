@@ -1,7 +1,7 @@
 import { callTauriCommand, isTauri } from './tauri.service';
 
-export type ExportCategory = 'model' | 'pointcloud' | 'splat';
-export type ExportFormat = 'obj' | 'gltf' | 'glb' | 'stl' | 'ply' | 'xyz' | 'splat';
+export type ExportCategory = 'model' | 'pointcloud' | 'splat' | 'depth';
+export type ExportFormat = 'obj' | 'gltf' | 'glb' | 'stl' | 'ply' | 'xyz' | 'splat' | 'png' | 'jpg' | 'jpeg';
 
 interface ExportOptions {
   filename: string;
@@ -11,6 +11,10 @@ interface ExportOptions {
   reliefScale: number;
   baseThickness: number;
   outputDir?: string;
+  depthUrl?: string;
+  depthPngPath?: string;
+  glbPath?: string;
+  plyPath?: string;
 }
 
 interface MultiExportOptions {
@@ -20,12 +24,55 @@ interface MultiExportOptions {
   reliefScale: number;
   baseThickness: number;
   outputDir: string;
+  depthUrl?: string;
+  depthPngPath?: string;
+  glbPath?: string;
+  plyPath?: string;
 }
 
 export interface ExportResult {
   success: boolean;
   message: string;
   exportedFiles?: string[];
+}
+
+interface ExportRequest {
+  filename: string;
+  content: string;
+  isBinary: boolean;
+  sourcePath?: string;
+}
+
+const DEPTH_FORMATS = new Set<ExportFormat>(['png', 'jpg', 'jpeg']);
+
+function safeBaseFilename(filename: string): string {
+  const cleaned = filename.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '');
+  return cleaned || 'reconstruction';
+}
+
+function convertDepthImage(sourceUrl: string, format: 'png' | 'jpg' | 'jpeg'): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth || image.width;
+      canvas.height = image.naturalHeight || image.height;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('Canvas image conversion is unavailable'));
+        return;
+      }
+
+      if (format !== 'png') {
+        context.fillStyle = '#000000';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      context.drawImage(image, 0, 0);
+      resolve(canvas.toDataURL(format === 'png' ? 'image/png' : 'image/jpeg', 0.95));
+    };
+    image.onerror = () => reject(new Error('The generated depth map could not be loaded'));
+    image.src = sourceUrl;
+  });
 }
 
 function generatePlaceholderContent(format: ExportFormat, reliefScale: number, baseThickness: number): { content: string; isBinary: boolean } {
@@ -46,37 +93,64 @@ function generatePlaceholderContent(format: ExportFormat, reliefScale: number, b
 }
 
 export async function exportReconstructionData(options: ExportOptions): Promise<ExportResult> {
-  const { content, isBinary } = generatePlaceholderContent(options.format, options.reliefScale, options.baseThickness);
-  const filename = `${options.filename}.${options.format}`;
-
-  if (isTauri() && options.outputDir) {
-    const result = await callTauriCommand<{ success: boolean; exported: string[]; errors: string[] }>('export_files', {
-      exports: [{ filename, content, isBinary }],
-      outputDir: options.outputDir,
-    });
-    if (result?.success) {
-      return { success: true, message: `Exported ${filename} to ${options.outputDir}`, exportedFiles: result.exported };
-    }
-    return { success: false, message: result?.errors.join(', ') ?? 'Export failed' };
-  }
-
-  // Browser fallback: trigger download
-  const blob = new Blob([content], { type: 'text/plain' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-  return { success: true, message: `Downloaded ${filename}` };
+  return exportMultipleFormats({
+    formats: [options.format],
+    baseFilename: options.filename,
+    includeTexture: options.includeTexture,
+    reliefScale: options.reliefScale,
+    baseThickness: options.baseThickness,
+    outputDir: options.outputDir || '',
+    depthUrl: options.depthUrl,
+    depthPngPath: options.depthPngPath,
+    glbPath: options.glbPath,
+    plyPath: options.plyPath,
+  });
 }
 
 export async function exportMultipleFormats(options: MultiExportOptions): Promise<ExportResult> {
-  const exports = options.formats.map((format) => {
-    const filename = `${options.baseFilename}.${format}`;
+  const baseFilename = safeBaseFilename(options.baseFilename);
+  const exports: ExportRequest[] = [];
+
+  for (const format of options.formats) {
+    if (DEPTH_FORMATS.has(format)) {
+      if (!options.depthUrl) {
+        return { success: false, message: 'Generate a depth map before exporting an image format.' };
+      }
+
+      const depthFormat = format as 'png' | 'jpg' | 'jpeg';
+      const filename = `${baseFilename}_depth.${format}`;
+      const useSourcePng = isTauri() && depthFormat === 'png' && Boolean(options.depthPngPath);
+      let content = '';
+      if (!useSourcePng) {
+        try {
+          content = await convertDepthImage(options.depthUrl, depthFormat);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          return { success: false, message: `Depth map conversion failed: ${message}` };
+        }
+      }
+      exports.push({
+        filename,
+        content,
+        isBinary: !useSourcePng,
+        sourcePath: useSourcePng ? options.depthPngPath : undefined,
+      });
+      continue;
+    }
+
+    const sourcePath = format === 'glb' ? options.glbPath : format === 'ply' ? options.plyPath : undefined;
+    if ((format === 'glb' || format === 'ply') && !sourcePath) {
+      return { success: false, message: `Generate a ${format.toUpperCase()} file before exporting it.` };
+    }
+
     const { content, isBinary } = generatePlaceholderContent(format, options.reliefScale, options.baseThickness);
-    return { filename, content, isBinary };
-  });
+    exports.push({
+      filename: `${baseFilename}.${format}`,
+      content: sourcePath ? '' : content,
+      isBinary: sourcePath ? false : isBinary,
+      sourcePath,
+    });
+  }
 
   if (isTauri()) {
     const result = await callTauriCommand<{ success: boolean; exported: string[]; errors: string[] }>('export_files', {
@@ -96,13 +170,21 @@ export async function exportMultipleFormats(options: MultiExportOptions): Promis
 
   // Browser fallback
   for (const exp of exports) {
-    const blob = new Blob([exp.content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
+    if (exp.sourcePath) {
+      return { success: false, message: 'Generated files can only be copied by the desktop app.' };
+    }
+
+    const isDataUrl = exp.content.startsWith('data:');
+    const url = isDataUrl
+      ? exp.content
+      : URL.createObjectURL(new Blob([exp.content], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = exp.filename;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    if (!isDataUrl) URL.revokeObjectURL(url);
     await new Promise((r) => setTimeout(r, 100));
   }
   return { success: true, message: `Downloaded ${exports.length} file(s)` };

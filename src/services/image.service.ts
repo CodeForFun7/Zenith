@@ -2,11 +2,6 @@ import { SatelliteImage } from '../types/image';
 import { isTauri, callTauriCommand } from './tauri.service';
 import { convertFileSrc } from '@tauri-apps/api/core';
 
-export const PRESET_IMAGES: SatelliteImage[] = [];
-
-export function initializePresetDataUrls(): void {
-  // Demo presets removed
-}
 
 export async function processImportedFile(file: File): Promise<SatelliteImage> {
   const url = URL.createObjectURL(file);

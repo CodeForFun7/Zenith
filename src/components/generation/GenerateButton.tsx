@@ -60,7 +60,7 @@ export const GenerateButton: React.FC = () => {
         title="Click to cancel generation"
       >
         <Loader2 size={12} className="animate-spin text-zinc-400" />
-        <span className="font-mono text-[11px] tabular-nums">{progress}%</span>
+        <span className="text-[11px] tabular-nums">{progress}%</span>
         <span className="text-[11px] text-zinc-500">Processing…</span>
       </button>
     );

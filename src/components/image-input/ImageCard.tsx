@@ -29,7 +29,7 @@ export const ImageCard: React.FC<ImageCardProps> = ({
         onClick={onSelect}
         className={`group relative flex items-center gap-1.5 px-2 py-1 rounded cursor-pointer select-none transition-all duration-150 border shrink-0 ${selectedCls}`}
       >
-        <span className="text-[11px] font-mono truncate max-w-30">{image.name}</span>
+        <span className="text-[11px] truncate max-w-30">{image.name}</span>
         <button
           onClick={onRemove}
           className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-rose-400 transition-opacity"
@@ -61,7 +61,7 @@ export const ImageCard: React.FC<ImageCardProps> = ({
         <p className="text-[11px] font-medium truncate tracking-tight text-zinc-200">
           {image.name}
         </p>
-        <p className="text-[10px] text-zinc-600 font-mono mt-0.5">
+        <p className="text-[10px] text-zinc-600 mt-0.5 tabular-nums">
           {image.width} × {image.height}
         </p>
       </div>

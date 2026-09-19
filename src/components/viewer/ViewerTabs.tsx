@@ -79,7 +79,7 @@ export const ViewerTabs: React.FC = () => {
                 <div
                   key={file.path}
                   onClick={() => handleSelectFile(file)}
-                  className={`group h-7 px-2.5 rounded flex items-center gap-2 cursor-pointer transition-all text-[11px] font-mono border ${
+                  className={`group h-7 px-2.5 rounded flex items-center gap-2 cursor-pointer transition-all text-[11px] border ${
                     isSelected
                       ? 'bg-zinc-800 text-white border-zinc-500 font-medium'
                       : 'bg-zinc-900/80 text-white hover:bg-zinc-800 border-zinc-800'
@@ -98,7 +98,7 @@ export const ViewerTabs: React.FC = () => {
               );
             })
           ) : (
-            <span className="text-[11px] font-mono text-zinc-600 px-2">
+            <span className="text-[11px] text-zinc-600 px-2">
               Select a file to render
             </span>
           )
@@ -109,7 +109,7 @@ export const ViewerTabs: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => handleModeTabClick(tab.id)}
-                className={`h-7 px-3 rounded flex items-center gap-1.5 font-medium transition-all text-[11px] font-mono tracking-wide ${
+                className={`h-7 px-3 rounded flex items-center gap-1.5 font-medium transition-all text-[11px] tracking-wide ${
                   isActive
                     ? 'bg-zinc-800 text-white border border-zinc-600'
                     : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 border border-transparent'
@@ -127,7 +127,7 @@ export const ViewerTabs: React.FC = () => {
       {workspace !== 'renderer' && (
         <button
           onClick={() => setExportModalOpen(true)}
-          className="h-7 px-3 rounded flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 hover:text-white hover:bg-zinc-800 border border-transparent hover:border-zinc-700 transition-all"
+          className="h-7 px-3 rounded flex items-center gap-1.5 text-[11px] text-zinc-500 hover:text-white hover:bg-zinc-800 border border-transparent hover:border-zinc-700 transition-all"
           title="Export 3D asset"
         >
           <Download size={12} />

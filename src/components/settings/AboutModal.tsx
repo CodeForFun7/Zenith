@@ -25,7 +25,7 @@ export const AboutModal: React.FC = () => {
           </div>
         </div>
 
-        <div className="space-y-1.5 font-mono text-[11px] text-zinc-400 p-2.5 rounded bg-[#0d0f15] border border-[#1d2230]">
+        <div className="space-y-1.5 text-[11px] text-zinc-400 p-2.5 rounded bg-[#0d0f15] border border-[#1d2230]">
           <div>Tauri Core: v2.11 (Native Rust IPC)</div>
           <div>React Frontend: v19.2 + TypeScript + Tailwind CSS</div>
           <div>3D Viewport: WebGL2 + Three.js + OrbitControls</div>

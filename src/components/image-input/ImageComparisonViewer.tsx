@@ -34,7 +34,7 @@ const ImagePanel: React.FC<{
   return (
     <div className="relative flex-1 w-full h-full flex flex-col min-h-0 min-w-0 bg-[#07080b] border-zinc-800 overflow-hidden select-none">
       {/* Label */}
-      <div className="absolute top-3 left-3 z-10 px-2 py-0.5 rounded bg-black/60 border border-zinc-700/50 backdrop-blur-sm text-[10px] uppercase font-mono tracking-wider text-zinc-300 pointer-events-none">
+      <div className="absolute top-3 left-3 z-10 px-2 py-0.5 rounded bg-black/60 border border-zinc-700/50 backdrop-blur-sm text-[10px] uppercase tracking-wider text-zinc-300 pointer-events-none">
         {label}
       </div>
       {/* Fullscreen button */}
@@ -61,7 +61,7 @@ const ImagePanel: React.FC<{
         <button onClick={onZoomOut} className="p-1 rounded text-zinc-400 hover:text-white hover:bg-zinc-800" title="Zoom out">
           <ZoomOut size={11} />
         </button>
-        <span className="font-mono text-[10px] text-zinc-300 px-1 tabular-nums w-10 text-center">{state.zoom}%</span>
+        <span className="text-[10px] text-zinc-300 px-1 tabular-nums w-10 text-center">{state.zoom}%</span>
         <button onClick={onZoomIn} className="p-1 rounded text-zinc-400 hover:text-white hover:bg-zinc-800" title="Zoom in">
           <ZoomIn size={11} />
         </button>
@@ -129,7 +129,7 @@ export const ImageComparisonViewer: React.FC = () => {
           >
             {isImagePreviewFullscreen ? <Minimize size={13} /> : <Maximize size={13} />}
           </button>
-          <div className="flex items-center gap-2 font-mono text-[10px] text-zinc-500">
+          <div className="flex items-center gap-2 text-[10px] text-zinc-500 tabular-nums">
             <span>{activeImage.width} × {activeImage.height}px</span>
           </div>
         </div>

@@ -63,17 +63,17 @@ export const BatchQueueBar: React.FC = () => {
           <button className="text-zinc-400 hover:text-white">
             {isBatchQueueOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
           </button>
-          <span className="font-semibold text-zinc-200 font-mono text-xs flex items-center gap-1.5">
+          <span className="font-semibold text-zinc-200 text-xs flex items-center gap-1.5">
             <ListFilter size={13} className="text-sky-400" />
             Batch Queue
           </span>
-          <span className="text-[11px] text-zinc-500 font-mono">
+          <span className="text-[11px] text-zinc-500">
             ({batchJobs.length} {batchJobs.length === 1 ? 'Job' : 'Jobs'})
           </span>
         </div>
 
         {/* Center: Message if empty */}
-        <div className="text-[11px] text-zinc-500 font-mono hidden md:block">
+        <div className="text-[11px] text-zinc-500 hidden md:block">
           {batchJobs.length === 0
             ? 'No batch jobs — add multiple aerial tiles to reconstruct sequentially.'
             : `${pendingCount} pending, ${batchJobs.length - pendingCount} finished`}
@@ -117,14 +117,14 @@ export const BatchQueueBar: React.FC = () => {
       {isBatchQueueOpen && (
         <div className="max-h-40 overflow-y-auto px-4 py-2 border-t border-[#181c26] bg-[#08090e] space-y-1.5">
           {batchJobs.length === 0 ? (
-            <p className="text-[11px] text-zinc-500 py-3 text-center font-mono">
+            <p className="text-[11px] text-zinc-500 py-3 text-center">
               The batch queue is currently empty. Drop or select images to queue automated 3D processing.
             </p>
           ) : (
             batchJobs.map((job) => (
               <div
                 key={job.id}
-                className="flex items-center justify-between px-3 py-1.5 rounded bg-[#10131b] border border-[#1d2230] text-[11px] font-mono"
+                className="flex items-center justify-between px-3 py-1.5 rounded bg-[#10131b] border border-[#1d2230] text-[11px]"
               >
                 <div className="flex items-center gap-2 truncate">
                   <span

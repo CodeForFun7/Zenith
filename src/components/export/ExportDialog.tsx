@@ -123,7 +123,7 @@ export const ExportDialog: React.FC = () => {
                   <button
                     key={format}
                     onClick={() => toggleFormat(format)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded border text-xs font-mono transition-all ${
+                    className={`flex items-center gap-2 px-3 py-2 rounded border text-xs transition-all ${
                       isSelected
                         ? 'bg-zinc-800 border-zinc-600 text-white'
                         : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300 hover:border-zinc-700'
@@ -149,10 +149,10 @@ export const ExportDialog: React.FC = () => {
               type="text"
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
-              className="bg-transparent flex-1 outline-none font-mono text-xs text-zinc-200"
+              className="bg-transparent flex-1 outline-none text-xs text-zinc-200"
               placeholder="terrain_export"
             />
-            <span className="text-zinc-600 font-mono text-xs">.{'{'}format{'}'}</span>
+            <span className="text-zinc-600 text-xs">.{'{'}format{'}'}</span>
           </div>
         </div>
 
@@ -165,7 +165,7 @@ export const ExportDialog: React.FC = () => {
               value={outputDir ?? ''}
               onChange={(e) => setOutputDir(e.target.value)}
               placeholder="Select output folder or click Browse..."
-              className="flex-1 px-3 py-1.5 rounded border border-zinc-800 bg-zinc-900 font-mono text-xs text-zinc-200 outline-none focus:border-zinc-700 truncate"
+              className="flex-1 px-3 py-1.5 rounded border border-zinc-800 bg-zinc-900 text-xs text-zinc-200 outline-none focus:border-zinc-700 truncate"
             />
             <Button size="sm" variant="ghost" icon={<FolderOpen size={13} />} onClick={handlePickFolder}>
               Browse

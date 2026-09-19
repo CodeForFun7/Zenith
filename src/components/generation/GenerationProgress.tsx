@@ -44,7 +44,7 @@ export const GenerationProgress: React.FC = () => {
             <div>
               <h3 className="font-semibold text-zinc-100 text-sm tracking-tight flex items-center gap-2">
                 Processing Model Inference
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
                   {model?.selectedVariant?.toUpperCase() || 'VIT-G'}
                 </span>
               </h3>
@@ -69,7 +69,7 @@ export const GenerationProgress: React.FC = () => {
               <Sparkles size={13} className="text-zinc-400 animate-pulse" />
               {currentStageLabel || 'Running monocular depth estimation...'}
             </span>
-            <span className="font-mono text-white font-semibold tabular-nums text-sm">
+            <span className="text-white font-semibold tabular-nums text-sm">
               {progress}%
             </span>
           </div>
@@ -82,7 +82,7 @@ export const GenerationProgress: React.FC = () => {
         </div>
 
         {/* Telemetry Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[11px]">
           <div className="p-2.5 rounded bg-zinc-950 border border-zinc-800/80 flex flex-col">
             <span className="text-[9px] text-zinc-500 uppercase tracking-wider mb-1 flex items-center gap-1">
               <Cpu size={10} /> Model
@@ -125,7 +125,7 @@ export const GenerationProgress: React.FC = () => {
           <span>Producing depth.png, terrain.ply, and terrain.glb</span>
           <button
             onClick={cancelGeneration}
-            className="text-[11px] font-mono text-zinc-400 hover:text-rose-400 underline decoration-zinc-700 hover:decoration-rose-400 transition-colors"
+            className="text-[11px] text-zinc-400 hover:text-rose-400 underline decoration-zinc-700 hover:decoration-rose-400 transition-colors"
           >
             Cancel generation
           </button>

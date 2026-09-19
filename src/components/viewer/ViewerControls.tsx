@@ -53,7 +53,7 @@ export const ViewerControls: React.FC = () => {
       {showPointSlider && (
         <>
           {divider}
-          <div className="flex items-center gap-1.5 px-1.5 text-zinc-300 text-[11px] font-mono">
+          <div className="flex items-center gap-1.5 px-1.5 text-zinc-300 text-[11px]">
             <CircleDot size={12} className="text-white shrink-0" />
             <span className="text-[10px] text-zinc-400">Size</span>
             <input
@@ -66,7 +66,7 @@ export const ViewerControls: React.FC = () => {
               className="w-16 h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-white"
               title={`Point Size: ${settings.pointSize.toFixed(1)}x`}
             />
-            <span className="text-[10px] text-white w-6 font-mono">
+            <span className="text-[10px] text-white w-6 tabular-nums">
               {settings.pointSize.toFixed(1)}x
             </span>
           </div>

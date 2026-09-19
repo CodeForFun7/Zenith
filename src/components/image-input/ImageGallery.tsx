@@ -45,7 +45,7 @@ export const ImageGallery: React.FC = () => {
       />
 
       {/* Label */}
-      <span className="text-[10px] font-mono uppercase text-zinc-600 tracking-widest shrink-0">
+      <span className="text-[10px] uppercase text-zinc-600 tracking-widest shrink-0">
         Images ({images.length})
       </span>
 

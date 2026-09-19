@@ -62,7 +62,7 @@ export const ModelCard: React.FC<ModelCardProps> = ({
         {/* Right action */}
         <div className="shrink-0">
           {!isAvailable ? (
-            <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-zinc-900 text-zinc-600 border border-zinc-800">
+            <span className="text-[9px] px-1 py-0.5 rounded bg-zinc-900 text-zinc-600 border border-zinc-800">
               Coming soon
             </span>
           ) : !model.isDownloading && !model.isInstalled ? (
@@ -71,7 +71,7 @@ export const ModelCard: React.FC<ModelCardProps> = ({
                 e.stopPropagation();
                 onDownload();
               }}
-              className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center gap-1 border border-zinc-700 transition-colors"
+              className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center gap-1 border border-zinc-700 transition-colors"
               title="Download Depth Anything V2"
             >
               <Download size={10} /> Get
@@ -83,7 +83,7 @@ export const ModelCard: React.FC<ModelCardProps> = ({
       {/* Download Progress Bar */}
       {model.isDownloading && (
         <div className="mt-2 space-y-1">
-          <div className="flex items-center justify-between text-[9px] font-mono text-zinc-400">
+          <div className="flex items-center justify-between text-[9px] text-zinc-400">
             <span className="truncate" title={model.downloadedStr || model.installProgress?.message || 'Downloading…'}>
               {model.downloadedStr || model.installProgress?.message || 'Downloading…'}
             </span>

@@ -89,9 +89,3 @@ pub fn export_files(exports: Vec<ExportRequest>, output_dir: String) -> ExportRe
         errors,
     }
 }
-
-#[tauri::command]
-pub fn export_file(file_name: String, content: String) -> Result<String, String> {
-    println!("Exporting file: {} ({} bytes)", file_name, content.len());
-    Ok(format!("Successfully exported {}", file_name))
-}

@@ -31,7 +31,7 @@ export const SettingsModal: React.FC = () => {
           <select
             value={backend}
             onChange={(e) => setBackend(e.target.value)}
-            className="w-full bg-[#151822] text-zinc-200 border border-[#262c3d] rounded p-2 text-xs font-mono outline-none"
+            className="w-full bg-[#151822] text-zinc-200 border border-[#262c3d] rounded p-2 text-xs outline-none"
           >
             <option value="CUDA 12.4">CUDA 12.4 (NVIDIA TensorRT Cores)</option>
             <option value="DirectML">DirectML (Windows DirectX 12 Generic)</option>
@@ -45,7 +45,7 @@ export const SettingsModal: React.FC = () => {
           <select
             value={precision}
             onChange={(e) => setPrecision(e.target.value)}
-            className="w-full bg-[#151822] text-zinc-200 border border-[#262c3d] rounded p-2 text-xs font-mono outline-none"
+            className="w-full bg-[#151822] text-zinc-200 border border-[#262c3d] rounded p-2 text-xs outline-none"
           >
             <option value="FP16 (Recommended)">FP16 Half Precision (2x Speed, Low VRAM)</option>
             <option value="BF16">BF16 Bfloat16 Precision</option>
@@ -59,7 +59,7 @@ export const SettingsModal: React.FC = () => {
           <select
             value={maxTileSize}
             onChange={(e) => setMaxTileSize(e.target.value)}
-            className="w-full bg-[#151822] text-zinc-200 border border-[#262c3d] rounded p-2 text-xs font-mono outline-none"
+            className="w-full bg-[#151822] text-zinc-200 border border-[#262c3d] rounded p-2 text-xs outline-none"
           >
             <option value="2048 × 2048">2048 × 2048 px (Fastest)</option>
             <option value="4096 × 4096">4096 × 4096 px (Standard Ortho)</option>
@@ -74,7 +74,7 @@ export const SettingsModal: React.FC = () => {
             type="text"
             value={cacheDir}
             onChange={(e) => setCacheDir(e.target.value)}
-            className="w-full bg-[#151822] text-zinc-200 border border-[#262c3d] rounded p-2 text-xs font-mono outline-none"
+            className="w-full bg-[#151822] text-zinc-200 border border-[#262c3d] rounded p-2 text-xs outline-none"
           />
         </div>
 

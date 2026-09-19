@@ -69,7 +69,6 @@ pub fn run() {
             save_temp_image,
             // Export
             export_files,
-            export_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -4,7 +4,6 @@ import { FileExplorer } from './FileExplorer';
 import { ViewerTabs } from '../viewer/ViewerTabs';
 import { ThreeCanvas } from '../viewer/ThreeCanvas';
 import { ViewerControls } from '../viewer/ViewerControls';
-import { ReliefControlPanel } from '../viewer/ReliefControlPanel';
 import { useRendererStore } from '../../stores/renderer.store';
 
 export const RendererWorkspace: React.FC = () => {
@@ -29,7 +28,6 @@ export const RendererWorkspace: React.FC = () => {
             <div className="relative flex-1 min-h-0 overflow-hidden">
               <ThreeCanvas />
               <ViewerControls />
-              <ReliefControlPanel />
             </div>
           </>
         ) : (

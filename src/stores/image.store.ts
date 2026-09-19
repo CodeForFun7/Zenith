@@ -8,7 +8,6 @@ interface ImageState {
   comparisonState: ImageComparisonState;
   
   // Actions
-  initializePresets: () => void;
   addImage: (image: SatelliteImage) => void;
   updateImage: (id: string, partial: Partial<SatelliteImage>) => void;
   removeImage: (id: string) => void;
@@ -26,10 +25,6 @@ export const useImageStore = create<ImageState>((set, _get) => ({
     panOffset: { x: 0, y: 0 },
     activeMode: 'split',
     invertDepth: false,
-  },
-
-  initializePresets: () => {
-    // Demo presets removed
   },
 
   addImage: (image) => {

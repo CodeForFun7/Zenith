@@ -33,7 +33,7 @@ export const ShortcutsModal: React.FC = () => {
         {shortcuts.map((s, idx) => (
           <div
             key={idx}
-            className="flex items-center justify-between py-1.5 px-2.5 rounded bg-[#151822] border border-[#222736] font-mono text-xs"
+            className="flex items-center justify-between py-1.5 px-2.5 rounded bg-[#151822] border border-[#222736] text-xs"
           >
             <span className="text-zinc-400">{s.desc}</span>
             <kbd className="px-2 py-0.5 rounded bg-[#1f2536] border border-[#313a52] text-sky-300 text-[11px] font-semibold">

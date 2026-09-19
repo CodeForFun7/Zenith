@@ -240,7 +240,7 @@ export const ImageDropzone: React.FC = () => {
         </Button>
       </div>
 
-      <div className="mt-4 text-[10px] text-zinc-700 font-mono tracking-wider uppercase">
+      <div className="mt-4 text-[10px] text-zinc-700 tracking-wider uppercase">
         TIFF · PNG · JPEG · WEBP
       </div>
 

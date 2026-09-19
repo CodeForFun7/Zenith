@@ -16,7 +16,7 @@ const STEP_LABELS: Record<InstallStep, string> = {
 };
 
 const StatusBadge: React.FC<{ label: string; ok: boolean }> = ({ label, ok }) => (
-  <span className={`inline-flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+  <span className={`inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border ${
     ok ? 'bg-zinc-900 border-zinc-700 text-zinc-400' : 'bg-zinc-950 border-zinc-800 text-zinc-700'
   }`}>
   <span className={`w-1 h-1 rounded-full ${ok ? 'bg-zinc-400' : 'bg-zinc-700'}`} />
@@ -54,7 +54,7 @@ export const ModelManagerModal: React.FC = () => {
           <Cpu size={14} className={globalRuntimeInstalled ? 'text-zinc-400' : 'text-amber-600'} />
           <div className="flex-1">
             <div className="text-xs font-medium text-zinc-300">Bundled Python 3.12 Runtime</div>
-            <div className="text-[10px] text-zinc-500 font-mono">
+            <div className="text-[10px] text-zinc-500">
               {globalRuntimeInstalled ? 'Ready — managed by Zenith' : 'Verifying bundled runtime…'}
             </div>
           </div>
@@ -67,7 +67,7 @@ export const ModelManagerModal: React.FC = () => {
             <HardDrive size={14} className="text-zinc-500" />
             <span className="text-xs">Installed models</span>
           </div>
-          <div className="font-mono text-xs text-zinc-300">
+          <div className="text-xs text-zinc-300 tabular-nums">
             {(totalInstalledSize / (1024 * 1024 * 1024)).toFixed(2)} GB
           </div>
         </div>
@@ -94,12 +94,12 @@ export const ModelManagerModal: React.FC = () => {
                           : 'bg-zinc-700'
                       }`} />
                       <span className="font-semibold text-zinc-200 text-xs">{model.displayName}</span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 border border-zinc-700">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 border border-zinc-700">
                         {model.sizeDisplay}
                       </span>
                     </div>
                     <p className="text-[11px] text-zinc-500 mt-1 line-clamp-2">{model.description}</p>
-                    <div className="text-[10px] text-zinc-600 font-mono mt-1">{model.recommendedHardware}</div>
+                    <div className="text-[10px] text-zinc-600 mt-1">{model.recommendedHardware}</div>
 
                     {/* Install status badges */}
                     {isAvailable && (
@@ -114,12 +114,12 @@ export const ModelManagerModal: React.FC = () => {
                   {/* Action button */}
                   <div className="shrink-0 flex items-center gap-2">
                     {!isAvailable ? (
-                      <span className="text-[10px] font-mono text-zinc-500 border border-zinc-800 px-2.5 py-1 rounded bg-zinc-950">
+                      <span className="text-[10px] text-zinc-500 border border-zinc-800 px-2.5 py-1 rounded bg-zinc-950">
                         Coming soon
                       </span>
                     ) : model.isInstalled && !isActive ? (
                       <>
-                        <span className="text-[11px] text-zinc-400 flex items-center gap-1 font-mono">
+                        <span className="text-[11px] text-zinc-400 flex items-center gap-1">
                           <CheckCircle2 size={12} /> Ready
                         </span>
                         <Button
@@ -187,13 +187,13 @@ export const ModelManagerModal: React.FC = () => {
                   return (
                     <div className="space-y-1.5 p-2.5 rounded bg-zinc-950/80 border border-zinc-800/80">
                       <div className="flex items-center justify-between gap-3 text-[11px]">
-                        <span className="text-zinc-300 font-mono truncate flex-1 font-medium">{msg}</span>
+                        <span className="text-zinc-300 truncate flex-1 font-medium">{msg}</span>
                         {dlStr && (
-                          <span className="text-zinc-400 font-mono tabular-nums text-[10px] shrink-0 font-medium">
+                          <span className="text-zinc-400 tabular-nums text-[10px] shrink-0 font-medium">
                             {dlStr}
                           </span>
                         )}
-                        <span className={`font-mono tabular-nums shrink-0 px-1.5 py-0.5 rounded text-[10px] ${
+                        <span className={`tabular-nums shrink-0 px-1.5 py-0.5 rounded text-[10px] ${
                           isDownloading 
                             ? 'text-white font-bold bg-zinc-800 border border-zinc-700' 
                             : 'text-zinc-400 font-semibold'
@@ -219,7 +219,7 @@ export const ModelManagerModal: React.FC = () => {
                 {hasError && model.installError && (
                   <div className="flex items-start gap-2 p-2 rounded bg-rose-950/30 border border-rose-900/40">
                     <AlertCircle size={12} className="text-rose-500 shrink-0 mt-0.5" />
-                    <span className="text-[10px] text-rose-400 font-mono">{model.installError}</span>
+                    <span className="text-[10px] text-rose-400">{model.installError}</span>
                   </div>
                 )}
               </div>
@@ -229,7 +229,7 @@ export const ModelManagerModal: React.FC = () => {
 
         {/* Footer */}
         <div className="flex justify-between items-center pt-2 border-t border-zinc-800">
-          <p className="text-[10px] text-zinc-700 font-mono">Models are stored in Zenith's managed data directory (%LOCALAPPDATA%/Zenith)</p>
+          <p className="text-[10px] text-zinc-700">Models are stored in Zenith's managed data directory (%LOCALAPPDATA%/Zenith)</p>
           <Button size="sm" onClick={() => setModelManagerModalOpen(false)}>Done</Button>
         </div>
       </div>

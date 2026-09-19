@@ -1,7 +1,6 @@
 import React from 'react';
 import { ModelList } from '../models/ModelList';
 import { SystemStats } from '../system/SystemStats';
-import { HistoryPanel } from '../generation/HistoryPanel';
 
 export const Sidebar: React.FC = () => {
   return (
@@ -10,13 +9,10 @@ export const Sidebar: React.FC = () => {
         {/* MODELS Section */}
         <div>
           <div className="px-1 mb-2">
-            <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-600 font-mono">Models</span>
+            <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-600">Models</span>
           </div>
           <ModelList />
         </div>
-
-        {/* HISTORY Section */}
-        <HistoryPanel />
       </div>
 
       {/* System Hardware Monitoring Footer */}

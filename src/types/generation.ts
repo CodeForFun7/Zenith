@@ -11,13 +11,6 @@ export type PipelineStage =
   | 'completed'
   | 'failed';
 
-export interface StageProgress {
-  stage: PipelineStage;
-  label: string;
-  progress: number; // 0 - 100
-  detail?: string;
-}
-
 export interface GenerationParams {
   modelId: string;
   variant: string;

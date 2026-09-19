@@ -9,7 +9,7 @@ import { useRendererStore } from '../../stores/renderer.store';
 import { useImageStore } from '../../stores/image.store';
 import { useGenerationStore } from '../../stores/generation.store';
 import { useUiStore } from '../../stores/ui.store';
-import { ElevationMap } from '../../utils/geometry.utils';
+import { ElevationMap } from '../../types/viewer';
 import { callTauriCommand } from '../../services/tauri.service';
 
 const SUPPORTED_RENDERER_EXTENSIONS = new Set(['obj', 'glb', 'ply']);

@@ -91,7 +91,7 @@ const FileItem: React.FC<{ entry: FileEntry; depth: number }> = ({ entry, depth 
       </span>
       <span className="truncate">{entry.name}</span>
       {isSupported && (
-        <span className="ml-auto text-[9px] font-mono uppercase text-zinc-600 group-hover:text-zinc-400">
+        <span className="ml-auto text-[9px] uppercase text-zinc-600 group-hover:text-zinc-400">
           {ext}
         </span>
       )}
@@ -207,7 +207,7 @@ export const FileExplorer: React.FC = () => {
     <div className="flex flex-col h-full bg-zinc-950 select-none">
       {/* Header */}
       <div className="h-9 px-3 border-b border-zinc-800 flex items-center justify-between shrink-0">
-        <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-500 font-mono">
+        <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-500">
           Explorer
         </span>
         <div className="flex items-center gap-1">

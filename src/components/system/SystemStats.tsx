@@ -34,7 +34,7 @@ export const SystemStats: React.FC = () => {
   );
 
   return (
-    <div className="p-3 bg-zinc-950 border-t border-zinc-800 text-[11px] select-none shrink-0 font-mono space-y-2.5">
+    <div className="p-3 bg-zinc-950 border-t border-zinc-800 text-[11px] select-none shrink-0 space-y-2.5">
       {/* Title */}
       <div className="flex items-center justify-between text-[10px] text-zinc-600 uppercase tracking-widest">
         <span>System</span>

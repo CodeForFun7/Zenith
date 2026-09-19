@@ -1,5 +1,11 @@
 export type ViewerMode = 'terrain' | 'pointcloud' | 'geosplatting';
 
+export interface ElevationMap {
+  width: number;
+  height: number;
+  data: Float32Array;
+}
+
 export type PointCloudColorMode = 'elevation' | 'rgb' | 'normals';
 
 export type TerrainShading = 'textured' | 'shaded' | 'elevation_colormap' | 'normals';

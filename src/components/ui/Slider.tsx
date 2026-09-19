@@ -24,9 +24,9 @@ export const Slider: React.FC<SliderProps> = ({
   return (
     <div className={`flex flex-col gap-1 text-xs select-none ${className}`}>
       {label && (
-        <div className="flex justify-between items-center text-zinc-400 font-mono text-[11px]">
+        <div className="flex justify-between items-center text-zinc-400 text-[11px]">
           <span>{label}</span>
-          <span className="text-zinc-200">
+          <span className="text-zinc-200 tabular-nums">
             {typeof value === 'number' && !isNaN(value) ? value.toFixed(step < 1 ? 1 : 0) : value}
             {unit ? ` ${unit}` : ''}
           </span>

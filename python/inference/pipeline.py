@@ -52,6 +52,7 @@ def run_pipeline(
 
     import torch
     from inference.depth_anything_v2 import DepthAnythingV2
+    from inference.device import select_compute_device
 
     model = DepthAnythingV2(
         encoder="vitg",
@@ -64,18 +65,19 @@ def run_pipeline(
     model.load_state_dict(state_dict)
     model.eval()
 
-    # GPU detection
-    device = "cpu"
-    if torch.cuda.is_available():
-        device = "cuda"
-        progress_fn("cuda_detected", f"CUDA detected: {torch.cuda.get_device_name(0)}", 18)
-    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        device = "mps"
-        progress_fn("mps_detected", "Apple Silicon GPU (MPS) detected", 18)
-    else:
-        progress_fn("cpu_mode", "No GPU detected - running on CPU (slow)", 18)
-
-    model = model.to(device)
+    selection = select_compute_device()
+    device = selection.device
+    progress_fn(
+        f"{selection.backend}_detected",
+        f"Using {selection.label} for inference",
+        18,
+    )
+    try:
+        model = model.to(device)
+    except (RuntimeError, NotImplementedError) as error:
+        progress_fn("cpu_fallback", f"{selection.label} unavailable ({error}); using CPU", 18)
+        device = torch.device("cpu")
+        model = model.to(device)
 
     # ------------------------------------------------------------------ #
     # Stage 2: Load input image
@@ -91,7 +93,15 @@ def run_pipeline(
     # ------------------------------------------------------------------ #
     progress_fn("estimating_depth", "Running depth estimation (ViT-G)...", 30)
 
-    depth = model.infer_image(raw_image)  # HxW float32
+    try:
+        depth = model.infer_image(raw_image)  # HxW float32
+    except (RuntimeError, NotImplementedError) as error:
+        if getattr(device, "type", str(device)) == "cpu":
+            raise
+        progress_fn("cpu_fallback", f"GPU inference failed ({error}); retrying on CPU", 30)
+        device = torch.device("cpu")
+        model = model.to(device)
+        depth = model.infer_image(raw_image)
 
     progress_fn("depth_done", "Depth estimation complete", 60)
 

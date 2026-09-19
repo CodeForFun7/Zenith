@@ -10,28 +10,30 @@ import { useViewerStore } from '../../stores/viewer.store';
 import { useGenerationStore } from '../../stores/generation.store';
 
 export const RendererWorkspace: React.FC = () => {
-  const { selectedFilePath, openFile, selectFile } = useRendererStore();
-  const { loadedFilePath, setLoadedFile } = useViewerStore();
+  const { selectedFilePath } = useRendererStore();
+  const { loadedFilePath } = useViewerStore();
   const { result } = useGenerationStore();
 
   useEffect(() => {
     if (result?.glbPath) {
+      const rendererState = useRendererStore.getState();
+      const viewerState = useViewerStore.getState();
       const glbName = result.glbPath.split(/[\\/]/).pop() || 'terrain.glb';
-      openFile({
+      rendererState.openFile({
         path: result.glbPath,
         name: glbName,
         type: 'glb',
       });
-      if (!selectedFilePath) {
-        selectFile(result.glbPath);
+      if (!rendererState.selectedFilePath) {
+        rendererState.selectFile(result.glbPath);
       }
-      if (!loadedFilePath) {
-        setLoadedFile(result.glbPath, 'glb');
+      if (!viewerState.loadedFilePath) {
+        viewerState.setLoadedFile(result.glbPath, 'glb');
       }
     }
-  }, [result?.glbPath, selectedFilePath, loadedFilePath, openFile, selectFile, setLoadedFile]);
+  }, [result?.glbPath]);
 
-  const activePath = loadedFilePath || selectedFilePath || result?.glbPath || null;
+  const activePath = loadedFilePath || selectedFilePath;
   const activeExt = activePath?.split('.').pop()?.toLowerCase() ?? '';
   const hasFileSelected = Boolean(activeExt && (activeExt === 'obj' || activeExt === 'glb' || activeExt === 'ply'));
 

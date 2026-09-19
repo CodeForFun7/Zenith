@@ -11,17 +11,18 @@ import cv2
 import numpy as np
 import torch
 
+try:
+    from .device import select_compute_device
+except ImportError:
+    from device import select_compute_device
+
 
 ProgressCallback = Callable[[str, float], None]
 
 
 def get_device() -> torch.device:
-    """Detect available computing device (NVIDIA CUDA with CPU fallback)."""
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
+    """Return the fastest usable compute device, with CPU fallback."""
+    return select_compute_device().device
 
 
 def load_model(weights_path: str, encoder: str = "vitg", device: Optional[torch.device] = None) -> torch.nn.Module:
@@ -70,7 +71,12 @@ def load_model(weights_path: str, encoder: str = "vitg", device: Optional[torch.
     if device is None:
         device = get_device()
 
-    model = model.to(device)
+    try:
+        model = model.to(device)
+    except (RuntimeError, NotImplementedError):
+        device = torch.device("cpu")
+        model = model.to(device)
+    model.zenith_device = device
     model.eval()
     return model
 
@@ -94,13 +100,16 @@ def run_depth_v2_inference(
     if progress_fn:
         progress_fn("Initializing model and device...", 0.05)
 
-    device = get_device()
-    device_name = "CUDA (" + torch.cuda.get_device_name(0) + ")" if device.type == "cuda" else "CPU"
+    selection = select_compute_device()
+    device = selection.device
 
     if progress_fn:
-        progress_fn(f"Loading Depth Anything V2 ({variant}) on {device_name}...", 0.15)
+        progress_fn(f"Loading Depth Anything V2 ({variant}) on {selection.label}...", 0.15)
 
     model = load_model(weights_path, encoder=variant, device=device)
+    device = model.zenith_device
+    if getattr(device, "type", str(device)) == "cpu" and selection.backend != "cpu" and progress_fn:
+        progress_fn(f"{selection.label} could not load the model; falling back to CPU...", 0.18)
 
     if progress_fn:
         progress_fn("Reading input image...", 0.35)
@@ -112,8 +121,18 @@ def run_depth_v2_inference(
     if progress_fn:
         progress_fn("Running monocular depth estimation...", 0.50)
 
-    with torch.no_grad():
-        depth = model.infer_image(raw_image, input_size=518)  # HxW float32 depth map
+    try:
+        with torch.no_grad():
+            depth = model.infer_image(raw_image, input_size=518)  # HxW float32 depth map
+    except (RuntimeError, NotImplementedError) as error:
+        if getattr(device, "type", str(device)) == "cpu":
+            raise
+        if progress_fn:
+            progress_fn(f"GPU inference failed ({error}); retrying on CPU...", 0.50)
+        device = torch.device("cpu")
+        model = model.to(device)
+        with torch.no_grad():
+            depth = model.infer_image(raw_image, input_size=518)
 
     # 1. Save depth.png
     if progress_fn:

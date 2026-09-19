@@ -346,7 +346,7 @@ export const ThreeCanvas: React.FC = () => {
   const isMatchingResult = Boolean(result && activeImage && result.imageId === activeImage.id);
 
   const activeFilePath = workspace === 'renderer'
-    ? loadedFilePath || selectedFilePath
+    ? selectedFilePath
     : (settings.mode === 'geosplatting'
         ? (activeImage?.plyPath || (isMatchingResult ? result?.plyPath : null))
         : (activeImage?.glbPath || (isMatchingResult ? result?.glbPath : null))

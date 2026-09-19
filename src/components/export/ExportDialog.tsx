@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { useUiStore } from '../../stores/ui.store';
 import { useViewerStore } from '../../stores/viewer.store';
 import { useImageStore } from '../../stores/image.store';
+import { useGenerationStore } from '../../stores/generation.store';
 import { exportMultipleFormats, ExportFormat } from '../../services/export.service';
 import { openSaveFolderDialog } from '../../services/runtime.service';
+import { isTauri } from '../../services/tauri.service';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { Download, Box, Cloud, Sparkles, FolderOpen, CheckSquare, Square } from 'lucide-react';
+import { Download, Box, Cloud, Sparkles, FolderOpen, CheckSquare, Square, Image as ImageIcon } from 'lucide-react';
 
 const ALL_FORMATS: { format: ExportFormat; label: string; category: string; icon: React.ReactNode }[] = [
   { format: 'glb', label: '.glb', category: '3D Mesh', icon: <Box size={12} /> },
@@ -16,19 +18,22 @@ const ALL_FORMATS: { format: ExportFormat; label: string; category: string; icon
   { format: 'ply', label: '.ply', category: 'Point Cloud', icon: <Cloud size={12} /> },
   { format: 'xyz', label: '.xyz', category: 'Point Cloud', icon: <Cloud size={12} /> },
   { format: 'splat', label: '.splat', category: 'Gaussian Splat', icon: <Sparkles size={12} /> },
+  { format: 'png', label: '.png', category: 'Depth Map', icon: <ImageIcon size={12} /> },
+  { format: 'jpg', label: '.jpg', category: 'Depth Map', icon: <ImageIcon size={12} /> },
+  { format: 'jpeg', label: '.jpeg', category: 'Depth Map', icon: <ImageIcon size={12} /> },
 ];
 
 export const ExportDialog: React.FC = () => {
   const { isExportModalOpen, setExportModalOpen, addToast } = useUiStore();
   const { settings } = useViewerStore();
   const { images, selectedImageId } = useImageStore();
+  const { result } = useGenerationStore();
   const activeImage = images.find((i) => i.id === selectedImageId) || images[0];
 
   const [selectedFormats, setSelectedFormats] = useState<Set<ExportFormat>>(new Set(['glb']));
   const [filename, setFilename] = useState(
     activeImage ? activeImage.name.replace(/\.[^/.]+$/, '') + '_3d' : 'terrain_reconstruction'
   );
-  const [includeTexture, setIncludeTexture] = useState(true);
   const [outputDir, setOutputDir] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -50,18 +55,41 @@ export const ExportDialog: React.FC = () => {
   };
 
   const handleExport = async () => {
-    if (!outputDir) {
-      addToast('Please select an output folder first', 'warning');
-      return;
+    let targetDir = outputDir?.trim();
+    if (!targetDir) {
+      if (isTauri()) {
+        const picked = await openSaveFolderDialog();
+        if (picked) {
+          targetDir = picked;
+          setOutputDir(picked);
+        } else {
+          addToast('Please select an output folder first', 'warning');
+          return;
+        }
+      } else {
+        targetDir = 'Downloads';
+        setOutputDir('Downloads');
+      }
     }
+
+    const depthUrl = activeImage?.depthUrl || (result?.imageId === activeImage?.id ? result.depthMapUrl : undefined);
+    const depthPngPath = result?.imageId === activeImage?.id ? result.depthPngPath : undefined;
+    const glbPath = activeImage?.glbPath || (result?.imageId === activeImage?.id ? result.glbPath : undefined);
+    const plyPath = activeImage?.plyPath || (result?.imageId === activeImage?.id ? result.plyPath : undefined);
+    const originalImageUrl = activeImage?.url;
+
     setIsExporting(true);
     const res = await exportMultipleFormats({
       formats: Array.from(selectedFormats),
       baseFilename: filename || 'reconstruction',
-      includeTexture,
       reliefScale: settings.reliefScale,
       baseThickness: settings.stlBaseThickness,
-      outputDir,
+      outputDir: targetDir,
+      depthUrl,
+      depthPngPath,
+      glbPath,
+      plyPath,
+      originalImageUrl,
     });
     setIsExporting(false);
     if (res.success) {
@@ -79,7 +107,7 @@ export const ExportDialog: React.FC = () => {
     <Modal
       isOpen={isExportModalOpen}
       onClose={() => setExportModalOpen(false)}
-      title="Export 3D Assets"
+      title="Export 3D Assets & Depth Maps"
       subtitle="Select one or more formats and an output folder"
       maxWidth="max-w-lg"
     >
@@ -132,35 +160,19 @@ export const ExportDialog: React.FC = () => {
         <div className="space-y-1.5">
           <label className="text-[11px] font-medium text-zinc-400">Output Folder</label>
           <div className="flex items-center gap-2">
-            <div className={`flex-1 px-3 py-1.5 rounded border font-mono text-xs truncate ${
-              outputDir ? 'bg-zinc-900 border-zinc-700 text-zinc-300' : 'bg-zinc-900 border-zinc-800 text-zinc-600'
-            }`}>
-              {outputDir || 'No folder selected'}
-            </div>
+            <input
+              type="text"
+              value={outputDir ?? ''}
+              onChange={(e) => setOutputDir(e.target.value)}
+              placeholder="Select output folder or click Browse..."
+              className="flex-1 px-3 py-1.5 rounded border border-zinc-800 bg-zinc-900 font-mono text-xs text-zinc-200 outline-none focus:border-zinc-700 truncate"
+            />
             <Button size="sm" variant="ghost" icon={<FolderOpen size={13} />} onClick={handlePickFolder}>
               Browse
             </Button>
           </div>
         </div>
 
-        {/* Options */}
-        <div className="p-3 rounded bg-zinc-900 border border-zinc-800 space-y-2 text-xs">
-          <label className="flex items-center gap-2 cursor-pointer text-zinc-400">
-            <input
-              type="checkbox"
-              checked={includeTexture}
-              onChange={(e) => setIncludeTexture(e.target.checked)}
-              className="rounded bg-zinc-800 border-zinc-700 focus:ring-0"
-            />
-            Include satellite texture maps
-          </label>
-          <div className="text-[10px] text-zinc-600 font-mono">
-            Relief Scale: {settings.reliefScale}x · Base: {settings.stlBaseThickness}mm
-          </div>
-          <div className="text-[10px] text-zinc-600 font-mono">
-            Selected: {selectedFormats.size} format{selectedFormats.size !== 1 ? 's' : ''} ({Array.from(selectedFormats).join(', ')})
-          </div>
-        </div>
 
         {/* Footer */}
         <div className="flex justify-end gap-2 pt-2 border-t border-zinc-800">

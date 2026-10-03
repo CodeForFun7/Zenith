@@ -21,6 +21,8 @@ pub use commands::model::{
 };
 pub use commands::inference::{cancel_inference, generate, run_inference};
 
+use tauri::Manager;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -32,6 +34,14 @@ pub fn run() {
             // Ensure Zenith data directories exist on startup
             let handle = app.handle();
             let _ = python::runtime::ensure_zenith_dirs(handle);
+
+            // Explicitly set window icon for Windows taskbar and window header
+            if let Some(window) = app.get_webview_window("main") {
+                if let Some(icon) = app.default_window_icon() {
+                    let _ = window.set_icon(icon.clone());
+                }
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

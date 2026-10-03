@@ -85,7 +85,7 @@ def run_depth_v2_inference(
     """
     Run full Depth Anything V2 pipeline on an image.
     Generates:
-      - depth.png (8-bit grayscale depth map)
+      - depth.png (8-bit RGB temperature-scale depth map)
       - terrain.ply (3D Point Cloud PLY)
       - terrain.glb (3D Point Cloud GLB in standard glTF 2.0 POINTS mode)
     """
@@ -124,7 +124,8 @@ def run_depth_v2_inference(
     disp_clipped = np.clip(depth, p1, p99)
     disp_norm = (disp_clipped - p1) / (p99 - p1 + 1e-8)
     depth_uint8 = (disp_norm * 255.0).astype(np.uint8)
-    cv2.imwrite(depth_path, depth_uint8)
+    depth_color = cv2.applyColorMap(depth_uint8, cv2.COLORMAP_JET)
+    cv2.imwrite(depth_path, depth_color)
 
     # 2. Generate terrain.ply
     if progress_fn:

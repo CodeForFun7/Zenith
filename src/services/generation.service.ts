@@ -126,6 +126,48 @@ export async function runGenerationPipeline(
   }
 }
 
+/**
+ * Generates an RGB temperature scale (Jet colormap) depth map data URL from an input image
+ */
+async function generateSimulatedTemperatureDepthMap(imageUrl: string): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width || 512;
+        canvas.height = img.naturalHeight || img.height || 512;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(imageUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          const v = gray / 255;
+          // Jet colormap RGB temperature scale: blue (cold/far) -> cyan -> green -> yellow -> red (hot/near)
+          const r = Math.max(0, Math.min(1, 1.5 - Math.abs(v * 4 - 3)));
+          const g = Math.max(0, Math.min(1, 1.5 - Math.abs(v * 4 - 2)));
+          const b = Math.max(0, Math.min(1, 1.5 - Math.abs(v * 4 - 1)));
+          data[i] = Math.round(r * 255);
+          data[i + 1] = Math.round(g * 255);
+          data[i + 2] = Math.round(b * 255);
+        }
+        ctx.putImageData(imgData, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch {
+        resolve(imageUrl);
+      }
+    };
+    img.onerror = () => resolve(imageUrl);
+    img.src = imageUrl;
+  });
+}
+
 // ------------------------------------------------------------------ //
 // Development / non-Tauri simulation
 // ------------------------------------------------------------------ //
@@ -151,6 +193,7 @@ async function _simulatePipeline(
   }
 
   const durationSeconds = (Date.now() - startTime) / 1000;
+  const simulatedDepthUrl = image.depthUrl || (await generateSimulatedTemperatureDepthMap(image.url));
 
   return {
     id:              `gen-${Date.now()}`,
@@ -158,7 +201,7 @@ async function _simulatePipeline(
     modelId:         params.modelId,
     durationSeconds: parseFloat(durationSeconds.toFixed(1)),
     timestamp:       Date.now(),
-    depthMapUrl:     image.depthUrl || image.url,
+    depthMapUrl:     simulatedDepthUrl,
     depthPngPath:    '',
     plyPath:         '',
     glbPath:         '',

@@ -102,7 +102,8 @@ def run_pipeline(
 
     depth_path = os.path.join(output_dir, "depth.png")
     depth_vis = _depth_to_uint8(depth)
-    cv2.imwrite(depth_path, depth_vis)
+    depth_color = cv2.applyColorMap(depth_vis, cv2.COLORMAP_JET)
+    cv2.imwrite(depth_path, depth_color)
 
     # ------------------------------------------------------------------ #
     # Stage 5: terrain.ply

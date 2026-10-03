@@ -126,9 +126,11 @@ function createPlaceholderDepthMap(format: 'png' | 'jpg' | 'jpeg'): string {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const grad = ctx.createLinearGradient(0, 0, 512, 512);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.5, '#7f7f7f');
-    grad.addColorStop(1, '#000000');
+    grad.addColorStop(0, '#0000ff');
+    grad.addColorStop(0.25, '#00ffff');
+    grad.addColorStop(0.5, '#00ff00');
+    grad.addColorStop(0.75, '#ffff00');
+    grad.addColorStop(1, '#ff0000');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
   }

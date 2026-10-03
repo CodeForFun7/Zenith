@@ -12,7 +12,7 @@ export const ImageGallery: React.FC = () => {
   const { images, selectedImageId, selectImage, removeImage, addImage, clearAllImages } = useImageStore();
   const { addToast } = useUiStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [viewMode, setViewMode] = useState<ImageViewMode>('preview');
+  const [viewMode, setViewMode] = useState<ImageViewMode>('name');
 
   const handleFiles = async (files: FileList | null) => {
     if (!files) return;

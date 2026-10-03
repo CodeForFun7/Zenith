@@ -188,9 +188,6 @@ export const TopBar: React.FC = () => {
                 <button onClick={() => { setMode('pointcloud'); setOpenMenu(null); }} className={menuItemClass}>
                   Point Cloud Mode
                 </button>
-                <button onClick={() => { setMode('geosplatting'); setOpenMenu(null); }} className={menuItemClass}>
-                  Geo Splatting Mode
-                </button>
                 <div className="h-px bg-zinc-800 my-1" />
                 <button onClick={() => { setSplitOrientation('horizontal'); setOpenMenu(null); }} className={menuItemClass}>
                   {splitOrientation === 'horizontal' ? '✓ Horizontal Split' : 'Horizontal Split'}

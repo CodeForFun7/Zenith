@@ -8,7 +8,7 @@ import { openSaveFolderDialog } from '../../services/runtime.service';
 import { isTauri } from '../../services/tauri.service';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { Download, Box, Cloud, Sparkles, FolderOpen, CheckSquare, Square, Image as ImageIcon } from 'lucide-react';
+import { Download, Box, Cloud, FolderOpen, CheckSquare, Square, Image as ImageIcon } from 'lucide-react';
 
 const ALL_FORMATS: { format: ExportFormat; label: string; category: string; icon: React.ReactNode }[] = [
   { format: 'glb', label: '.glb', category: '3D Mesh', icon: <Box size={12} /> },
@@ -17,7 +17,6 @@ const ALL_FORMATS: { format: ExportFormat; label: string; category: string; icon
   { format: 'stl', label: '.stl', category: '3D Mesh', icon: <Box size={12} /> },
   { format: 'ply', label: '.ply', category: 'Point Cloud', icon: <Cloud size={12} /> },
   { format: 'xyz', label: '.xyz', category: 'Point Cloud', icon: <Cloud size={12} /> },
-  { format: 'splat', label: '.splat', category: 'Gaussian Splat', icon: <Sparkles size={12} /> },
   { format: 'png', label: '.png', category: 'Depth Map', icon: <ImageIcon size={12} /> },
   { format: 'jpg', label: '.jpg', category: 'Depth Map', icon: <ImageIcon size={12} /> },
   { format: 'jpeg', label: '.jpeg', category: 'Depth Map', icon: <ImageIcon size={12} /> },

@@ -13,6 +13,7 @@ import {
 import { useRendererStore, FileEntry } from '../../stores/renderer.store';
 import { useViewerStore } from '../../stores/viewer.store';
 import { useUiStore } from '../../stores/ui.store';
+import { ViewerMode } from '../../types/viewer';
 import { callTauriCommand } from '../../services/tauri.service';
 
 const FILE_ICONS: Record<string, React.ReactNode> = {
@@ -41,10 +42,10 @@ const VIEWER_TYPES: Record<string, 'obj' | 'glb' | 'ply'> = {
   ply: 'ply',
 };
 
-const VIEWER_MODES: Record<string, 'terrain' | 'pointcloud' | 'geosplatting'> = {
+const VIEWER_MODES: Record<string, ViewerMode> = {
   obj: 'terrain',
   glb: 'terrain',
-  ply: 'geosplatting',
+  ply: 'pointcloud',
 };
 
 

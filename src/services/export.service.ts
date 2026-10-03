@@ -1,7 +1,7 @@
 import { isTauri } from './tauri.service';
 
-export type ExportCategory = 'model' | 'pointcloud' | 'splat' | 'depth';
-export type ExportFormat = 'obj' | 'gltf' | 'glb' | 'stl' | 'ply' | 'xyz' | 'splat' | 'png' | 'jpg' | 'jpeg';
+export type ExportCategory = 'model' | 'pointcloud' | 'depth';
+export type ExportFormat = 'obj' | 'gltf' | 'glb' | 'stl' | 'ply' | 'xyz' | 'png' | 'jpg' | 'jpeg';
 
 export interface ExportOptions {
   filename: string;

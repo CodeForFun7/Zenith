@@ -214,28 +214,7 @@ function triangulatePointsToMesh(
 
 
 
-function createRadialSplatTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.75)');
-    grad.addColorStop(0.7, 'rgba(255, 255, 255, 0.2)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 64, 64);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.generateMipmaps = false;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  return texture;
-}
-
-function parseGaussianSplatPLY(buffer: ArrayBuffer): THREE.BufferGeometry {
+function parsePLYGeometry(buffer: ArrayBuffer): THREE.BufferGeometry {
   const decoder = new TextDecoder('latin1');
   const headerSlice = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 8192));
   const headerText = decoder.decode(headerSlice);
@@ -378,21 +357,21 @@ function calculateAdaptivePointSize(pointCount: number, userMultiplier: number =
   return baseSize * (userMultiplier || 1.0);
 }
 
-function createGaussianSplatObject(geometry: THREE.BufferGeometry, splatSize: number): THREE.Points {
-  const splatTexture = createRadialSplatTexture();
+function createPointCloudObject(geometry: THREE.BufferGeometry, pointSize: number): THREE.Points {
+  const count = geometry.attributes.position?.count || 10000;
   const material = new THREE.PointsMaterial({
-    size: (splatSize || 1.2) * 2.5,
-    map: splatTexture,
+    size: calculateAdaptivePointSize(count, pointSize),
+    map: getPointCloudTexture(),
     transparent: true,
-    depthWrite: false,
+    depthWrite: true,
     blending: THREE.NormalBlending,
     vertexColors: true,
     sizeAttenuation: true,
   });
-  material.name = 'gaussiansplat';
+  material.name = 'pointcloud';
 
   const pts = new THREE.Points(geometry, material);
-  pts.userData.isGaussianSplat = true;
+  pts.userData.isPointCloud = true;
   return pts;
 }
 
@@ -518,8 +497,8 @@ export const ThreeCanvas: React.FC = () => {
 
   const activeFilePath = workspace === 'renderer'
     ? selectedFilePath
-    : (settings.mode === 'geosplatting'
-        ? (activeImage?.plyPath || (isMatchingResult ? result?.plyPath : null))
+    : (settings.mode === 'pointcloud'
+        ? (activeImage?.plyPath || (isMatchingResult ? result?.plyPath : null) || activeImage?.glbPath || (isMatchingResult ? result?.glbPath : null))
         : (activeImage?.glbPath || (isMatchingResult ? result?.glbPath : null))
       ) || (loadedFilePath ? loadedFilePath : null);
 
@@ -536,7 +515,6 @@ export const ThreeCanvas: React.FC = () => {
   const terrainMeshRef = useRef<THREE.Mesh | null>(null);
   const baseMeshRef = useRef<THREE.Mesh | null>(null);
   const pointCloudRef = useRef<THREE.Points | null>(null);
-  const splatsGroupRef = useRef<THREE.Group | null>(null);
   const customModelRef = useRef<THREE.Object3D | null>(null);
 
   // Texture and elevation references
@@ -867,10 +845,6 @@ export const ThreeCanvas: React.FC = () => {
       pointCloudRef.current.geometry.dispose();
       pointCloudRef.current = null;
     }
-    if (splatsGroupRef.current) {
-      scene.remove(splatsGroupRef.current);
-      splatsGroupRef.current = null;
-    }
   };
 
   // Rebuild terrain geometry from cached elevation data and texture
@@ -893,10 +867,6 @@ export const ThreeCanvas: React.FC = () => {
       scene.remove(pointCloudRef.current);
       pointCloudRef.current.geometry.dispose();
       pointCloudRef.current = null;
-    }
-    if (splatsGroupRef.current) {
-      scene.remove(splatsGroupRef.current);
-      splatsGroupRef.current = null;
     }
 
     const segments = elev.width;
@@ -1009,49 +979,11 @@ export const ThreeCanvas: React.FC = () => {
     const pointCloud = new THREE.Points(ptGeo, ptMat);
     pointCloudRef.current = pointCloud;
 
-    // 4. GEO SPLATTING
-    const splatsGroup = new THREE.Group();
-    const splatParticleCount = Math.floor(6000 * settings.splatDensity);
-    const splatTexture = createRadialSplatTexture();
-
-    const splatPositions = new Float32Array(splatParticleCount * 3);
-    const splatColors = new Float32Array(splatParticleCount * 3);
-
-    for (let i = 0; i < splatParticleCount; i++) {
-      const srcIdx = Math.floor((i / splatParticleCount) * pos.count);
-      splatPositions[i * 3] = pos.getX(srcIdx) + (Math.random() - 0.5) * 0.8;
-      splatPositions[i * 3 + 1] = pos.getY(srcIdx);
-      splatPositions[i * 3 + 2] = pos.getZ(srcIdx) + (Math.random() - 0.5) * 0.8;
-
-      const e = (pos.getY(srcIdx) - baseFloor) / reliefMult;
-      splatColors[i * 3] = 0.5 + e * 0.5;
-      splatColors[i * 3 + 1] = 0.4 + e * 0.4;
-      splatColors[i * 3 + 2] = 0.3 + e * 0.3;
-    }
-
-    const splatGeo = new THREE.BufferGeometry();
-    splatGeo.setAttribute('position', new THREE.BufferAttribute(splatPositions, 3));
-    splatGeo.setAttribute('color', new THREE.BufferAttribute(splatColors, 3));
-
-    const splatMat = new THREE.PointsMaterial({
-      size: settings.splatSize * 3.5,
-      map: splatTexture,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.NormalBlending,
-      vertexColors: true,
-    });
-    const splatPoints = new THREE.Points(splatGeo, splatMat);
-    splatsGroup.add(splatPoints);
-    splatsGroupRef.current = splatsGroup;
-
     if (settings.mode === 'terrain') {
       scene.add(terrainMesh);
       scene.add(baseMesh);
     } else if (settings.mode === 'pointcloud') {
       scene.add(pointCloud);
-    } else if (settings.mode === 'geosplatting') {
-      scene.add(splatsGroup);
     }
   };
 
@@ -1263,9 +1195,9 @@ export const ThreeCanvas: React.FC = () => {
               }
             }
           } else if (fileExt === 'ply') {
-            const splatGeometry = parseGaussianSplatPLY(buffer);
-            const splatPoints = createGaussianSplatObject(splatGeometry, settings.splatSize);
-            loadedObject = splatPoints;
+            const plyGeometry = parsePLYGeometry(buffer);
+            const pointCloud = createPointCloudObject(plyGeometry, settings.pointSize);
+            loadedObject = pointCloud;
           }
 
           if (loadedObject && !isCancelled) {
@@ -1324,21 +1256,6 @@ export const ThreeCanvas: React.FC = () => {
     }
   }, [settings.pointSize]);
 
-  // Update Gaussian Splat size in realtime
-  useEffect(() => {
-    if (customModelRef.current) {
-      customModelRef.current.traverse((child) => {
-        if ((child as THREE.Points).isPoints) {
-          const pts = child as THREE.Points;
-          if (pts.material instanceof THREE.PointsMaterial && (pts.userData.isGaussianSplat || pts.material.name === 'gaussiansplat')) {
-            pts.material.size = (settings.splatSize || 1.2) * 2.5;
-            pts.material.needsUpdate = true;
-          }
-        }
-      });
-    }
-  }, [settings.splatSize]);
-
   // Re-run terrain rebuild whenever terrain settings change
   useEffect(() => {
     if (elevationMapRef.current) {
@@ -1355,8 +1272,6 @@ export const ThreeCanvas: React.FC = () => {
     settings.pointSize,
     settings.pointDensity,
     settings.pointColorMode,
-    settings.splatSize,
-    settings.splatDensity,
   ]);
 
   // Raycast helper to find surface intersection (reuses pre-allocated objects)

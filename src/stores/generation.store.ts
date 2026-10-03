@@ -35,7 +35,6 @@ export const useGenerationStore = create<GenerationState>((set, get) => ({
     elevationScale: 2.5,
     smoothness: 0.5,
     generatePointCloud: true,
-    generateGaussianSplats: false,
   },
 
   setParams: (partial) => {

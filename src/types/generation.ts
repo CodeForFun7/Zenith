@@ -6,7 +6,6 @@ export type PipelineStage =
   | 'estimating_depth'
   | 'generating_pointcloud'
   | 'generating_mesh'
-  | 'generating_splats'
   | 'finalizing'
   | 'completed'
   | 'failed';
@@ -19,7 +18,6 @@ export interface GenerationParams {
   elevationScale: number; // e.g. 1.0 to 10.0
   smoothness: number;
   generatePointCloud: boolean;
-  generateGaussianSplats: boolean;
 }
 
 export interface GenerationResult {
@@ -47,7 +45,6 @@ export interface GenerationResult {
   meshVertexCount: number;
   meshFaceCount: number;
   pointCount: number;
-  splatCount: number;
   elevationRange: [number, number]; // min, max
   stlBaseThickness: number;
   stlMaxRelief: number;

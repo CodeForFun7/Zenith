@@ -5,7 +5,7 @@ import { useUiStore } from '../../stores/ui.store';
 import { useGenerationStore } from '../../stores/generation.store';
 import { useImageStore } from '../../stores/image.store';
 import { ViewerMode } from '../../types/viewer';
-import { Box, File, Sparkles, Download, FileBox, X } from 'lucide-react';
+import { Box, File, Download, FileBox, X } from 'lucide-react';
 
 
 export const ViewerTabs: React.FC = () => {
@@ -14,9 +14,8 @@ export const ViewerTabs: React.FC = () => {
   const { setExportModalOpen, workspace } = useUiStore();
 
   const allTabs: { id: ViewerMode; label: string; icon: React.ReactNode }[] = [
-    { id: 'terrain',      label: '3D Render',   icon: <Box size={12} /> },
-    { id: 'pointcloud',   label: 'Point Cloud',  icon: <File size={12} /> },
-    { id: 'geosplatting', label: 'Geo Splatting', icon: <Sparkles size={12} /> },
+    { id: 'terrain',    label: '3D Render',   icon: <Box size={12} /> },
+    { id: 'pointcloud', label: 'Point Cloud', icon: <File size={12} /> },
   ];
 
   const handleModeTabClick = (tabId: ViewerMode) => {
@@ -28,7 +27,7 @@ export const ViewerTabs: React.FC = () => {
     const plyPath = activeImage?.plyPath || (hasMatch ? result.plyPath : undefined);
     const glbPath = activeImage?.glbPath || (hasMatch ? result.glbPath : undefined);
 
-    if (tabId === 'geosplatting' && plyPath) {
+    if (tabId === 'pointcloud' && plyPath) {
       setLoadedFile(plyPath, 'ply');
     } else if (glbPath) {
       setLoadedFile(glbPath, 'glb');
@@ -38,7 +37,7 @@ export const ViewerTabs: React.FC = () => {
   const handleSelectFile = (file: OpenedRenderFile) => {
     selectFile(file.path);
     setLoadedFile(file.path, file.type);
-    if (file.type === 'ply') setMode('geosplatting');
+    if (file.type === 'ply') setMode('pointcloud');
     else if (file.type === 'glb') setMode('terrain');
     else setMode('terrain');
   };
@@ -55,7 +54,7 @@ export const ViewerTabs: React.FC = () => {
         const next = remaining[remaining.length - 1];
         selectFile(next.path);
         setLoadedFile(next.path, next.type);
-        if (next.type === 'ply') setMode('geosplatting');
+        if (next.type === 'ply') setMode('pointcloud');
         else if (next.type === 'glb') setMode('terrain');
         else setMode('terrain');
       } else {

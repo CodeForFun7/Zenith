@@ -30,7 +30,6 @@ Built with **Tauri v2**, **Rust**, **React 19**, **TypeScript**, **Tailwind CSS 
                 Interactive 3D Viewport & Renderer
                 - 3D Terrain Mesh (.glb)
                 - High-Density Point Cloud (.ply / .glb)
-                - Geo Gaussian Splatting
 ```
 
 - **Zero System Python Requirement**: Zenith bundles an isolated CPython 3.12 runtime. End users do not need Python, CUDA toolkits, or pip installed on their systems.
@@ -56,7 +55,6 @@ Built with **Tauri v2**, **Rust**, **React 19**, **TypeScript**, **Tailwind CSS 
 - **Interactive 3D Viewport**:
   - **3D Render**: Elevation-displaced 3D terrain mesh with wireframe toggle, vertical relief scaling, base floor thickness, and directional lighting.
   - **Point Cloud**: High-density 3D point cloud with real-time point radius/size slider.
-  - **Geo Splatting**: 3D Gaussian Splat particle visualization with custom ellipsoidal splat scales.
 - **Dedicated Render Workspace**:
   - Independent 3D file explorer supporting `.glb`, `.ply`, and `.obj` formats.
   - Automatic opening and rendering of newly generated 3D models when switching to the Render workspace.

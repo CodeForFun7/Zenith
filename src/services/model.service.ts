@@ -13,7 +13,7 @@ export const MODEL_MANIFESTS = [
     accuracy: 'ultra' as const,
     architecture: 'vit' as const,
     description:
-      'Official Depth Anything V2 ViT-G (Giant) 1.3B checkpoint. Produces metric depth maps, 3D point cloud GLB, and Gaussian splat PLY from any single input image.',
+      'Official Depth Anything V2 ViT-G (Giant) 1.3B checkpoint. Produces metric depth maps, 3D mesh GLB, and point cloud PLY from any single input image.',
     recommendedHardware: 'NVIDIA RTX 3060+ (8 GB+ VRAM) or Apple Silicon / CPU fallback',
     supportsNormals: false,
     huggingfaceRepo:

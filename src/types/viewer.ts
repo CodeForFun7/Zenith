@@ -1,4 +1,4 @@
-export type ViewerMode = 'terrain' | 'pointcloud' | 'geosplatting';
+export type ViewerMode = 'terrain' | 'pointcloud';
 export type NavigationMode = 'orbit' | 'fly' | 'street';
 export type ShadingMode = 'flat' | 'smooth';
 
@@ -34,11 +34,6 @@ export interface ViewerSettings {
   pointSize: number;
   pointDensity: number; // 0.1 to 1.0 (subsampling)
   pointColorMode: PointCloudColorMode;
-  
-  // Gaussian Splatting parameters
-  splatSize: number;
-  splatDensity: number;
-  splatQuality: 'performance' | 'balanced' | 'high';
   
   // Viewport
   backgroundColor: string;

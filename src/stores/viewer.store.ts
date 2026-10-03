@@ -22,7 +22,6 @@ interface ViewerState {
   setStlThickness: (baseMm: number, maxReliefMm: number) => void;
   setTerrainShading: (shading: TerrainShading) => void;
   setPointCloudSettings: (partial: { pointSize?: number; pointDensity?: number; pointColorMode?: PointCloudColorMode }) => void;
-  setSplatSettings: (partial: { splatSize?: number; splatDensity?: number; splatQuality?: 'performance' | 'balanced' | 'high' }) => void;
   setBackgroundColor: (color: string) => void;
   resetCamera: () => void;
   toggleFullscreen: () => void;
@@ -49,10 +48,6 @@ export const useViewerStore = create<ViewerState>((set) => ({
     pointSize: 1.0,
     pointDensity: 0.85,
     pointColorMode: 'elevation',
-
-    splatSize: 1.2,
-    splatDensity: 0.9,
-    splatQuality: 'balanced',
 
     backgroundColor: '#0d0f14',
     autoRotate: false,
@@ -135,12 +130,6 @@ export const useViewerStore = create<ViewerState>((set) => ({
   },
 
   setPointCloudSettings: (partial) => {
-    set((state) => ({
-      settings: { ...state.settings, ...partial },
-    }));
-  },
-
-  setSplatSettings: (partial) => {
     set((state) => ({
       settings: { ...state.settings, ...partial },
     }));

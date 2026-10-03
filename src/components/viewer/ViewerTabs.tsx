@@ -5,7 +5,7 @@ import { useUiStore } from '../../stores/ui.store';
 import { useGenerationStore } from '../../stores/generation.store';
 import { useImageStore } from '../../stores/image.store';
 import { ViewerMode } from '../../types/viewer';
-import { Box, File, Download, FileBox, X } from 'lucide-react';
+import { Box, Waypoints, Download, FileBox, X } from 'lucide-react';
 
 
 export const ViewerTabs: React.FC = () => {
@@ -15,7 +15,7 @@ export const ViewerTabs: React.FC = () => {
 
   const allTabs: { id: ViewerMode; label: string; icon: React.ReactNode }[] = [
     { id: 'terrain',    label: '3D Render',   icon: <Box size={12} /> },
-    { id: 'pointcloud', label: 'Point Cloud', icon: <File size={12} /> },
+    { id: 'pointcloud', label: 'Point Cloud', icon: <Waypoints size={12} /> },
   ];
 
   const handleModeTabClick = (tabId: ViewerMode) => {

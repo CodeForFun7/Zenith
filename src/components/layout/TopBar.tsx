@@ -71,10 +71,18 @@ export const TopBar: React.FC = () => {
         toggleMaximizeWindow();
       }}
     >
-      {/* Left: Logo & Menus */}
+      {/* Left: Brand & Menus */}
       <div className="flex items-center gap-2" ref={menuRef}>
-        <div className="flex items-center gap-1.5 px-1 py-0.5 select-none cursor-default">
-          <span className="font-semibold text-xs tracking-widest text-white uppercase">Zenith</span>
+        <div className="flex items-center px-1 py-0.5 select-none cursor-default">
+          <span className="inline-flex items-center gap-[2.5px] font-semibold text-[15px] tracking-[0.08em] text-white uppercase leading-none">
+            <img
+              src="/logo-z.png"
+              alt="Z"
+              className="h-[12px] w-auto object-contain select-none pointer-events-none"
+              draggable={false}
+            />
+            enith
+          </span>
         </div>
 
         <div className="w-px h-4 bg-zinc-700 mx-1" />

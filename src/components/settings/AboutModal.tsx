@@ -16,8 +16,8 @@ export const AboutModal: React.FC = () => {
     >
       <div className="space-y-4 text-xs text-zinc-300">
         <div className="flex items-center gap-3 p-3 rounded bg-[#161924] border border-[#262c3d]">
-          <div className="w-10 h-10 rounded bg-[#1c2233] border border-sky-500/40 flex items-center justify-center text-sky-400 text-xl font-bold">
-            ◈
+          <div className="w-10 h-10 rounded bg-[#12141c] border border-zinc-700/60 flex items-center justify-center p-1.5 shadow-inner">
+            <img src="/icon.png" alt="Zenith Logo" className="w-full h-full object-contain" />
           </div>
           <div>
             <h4 className="font-semibold text-zinc-100 text-sm">Zenith Workstation</h4>

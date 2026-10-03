@@ -1,4 +1,6 @@
 export type ViewerMode = 'terrain' | 'pointcloud' | 'geosplatting';
+export type NavigationMode = 'orbit' | 'fly' | 'street';
+export type ShadingMode = 'flat' | 'smooth';
 
 export interface ElevationMap {
   width: number;
@@ -12,6 +14,9 @@ export type TerrainShading = 'textured' | 'shaded' | 'elevation_colormap' | 'nor
 
 export interface ViewerSettings {
   mode: ViewerMode;
+  navigationMode: NavigationMode;
+  flySpeed: number;
+  shadingMode: ShadingMode;
   showWireframe: boolean;
   showGrid: boolean;
   showAxes: boolean;
@@ -39,3 +44,4 @@ export interface ViewerSettings {
   backgroundColor: string;
   autoRotate: boolean;
 }
+

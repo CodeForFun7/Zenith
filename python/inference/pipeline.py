@@ -116,15 +116,27 @@ def run_pipeline(
     progress_fn("pointcloud_done", "Point cloud saved", 82)
 
     # ------------------------------------------------------------------ #
-    # Stage 6: terrain.glb
+    # Stage 6: terrain.glb (Watertight Textured 3D Mesh)
     # ------------------------------------------------------------------ #
-    progress_fn("generating_mesh", "Generating 3D mesh (terrain.glb)...", 84)
+    progress_fn("generating_mesh", "Building 3D triangulated mesh...", 83)
 
     glb_path = os.path.join(output_dir, "terrain.glb")
-    from inference.depth_to_mesh import depth_to_glb
-    depth_to_glb(depth, raw_image, glb_path)
+    try:
+        from inference.pointcloud_to_textured_mesh import generate_textured_mesh_from_pointcloud
+        generate_textured_mesh_from_pointcloud(
+            input_pointcloud=ply_path,
+            image_path=input_path,
+            output_glb_path=glb_path,
+            resolution=600,
+            postprocess=True,
+            progress_fn=progress_fn,
+        )
+    except Exception as e:
+        progress_fn("mesh_fallback", f"Textured mesh fallback: {e}", 88)
+        from inference.depth_to_mesh import depth_to_glb
+        depth_to_glb(depth, raw_image, glb_path)
 
-    progress_fn("mesh_done", "GLB mesh saved", 96)
+    progress_fn("mesh_done", "Textured 3D mesh saved", 96)
 
     progress_fn("complete", "Pipeline complete", 100)
 

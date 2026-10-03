@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ViewerMode, ViewerSettings, PointCloudColorMode, TerrainShading } from '../types/viewer';
+import { ViewerMode, ViewerSettings, PointCloudColorMode, TerrainShading, NavigationMode, ShadingMode } from '../types/viewer';
 
 interface ViewerState {
   settings: ViewerSettings;
@@ -11,6 +11,9 @@ interface ViewerState {
   // Actions
   setLoadedFile: (path: string | null, type: 'obj' | 'glb' | 'ply' | null) => void;
   setMode: (mode: ViewerMode) => void;
+  setNavigationMode: (mode: NavigationMode) => void;
+  setFlySpeed: (speed: number) => void;
+  setShadingMode: (shading: ShadingMode) => void;
   toggleWireframe: () => void;
   toggleGrid: () => void;
   toggleLighting: () => void;
@@ -28,6 +31,9 @@ interface ViewerState {
 export const useViewerStore = create<ViewerState>((set) => ({
   settings: {
     mode: 'terrain',
+    navigationMode: 'orbit',
+    flySpeed: 1.0,
+    shadingMode: 'flat',
     showWireframe: false,
     showGrid: true,
     showAxes: false,
@@ -61,6 +67,24 @@ export const useViewerStore = create<ViewerState>((set) => ({
   setMode: (mode) => {
     set((state) => ({
       settings: { ...state.settings, mode },
+    }));
+  },
+
+  setNavigationMode: (navigationMode) => {
+    set((state) => ({
+      settings: { ...state.settings, navigationMode },
+    }));
+  },
+
+  setFlySpeed: (flySpeed) => {
+    set((state) => ({
+      settings: { ...state.settings, flySpeed },
+    }));
+  },
+
+  setShadingMode: (shadingMode) => {
+    set((state) => ({
+      settings: { ...state.settings, shadingMode },
     }));
   },
 

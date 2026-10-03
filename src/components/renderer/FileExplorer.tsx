@@ -43,7 +43,7 @@ const VIEWER_TYPES: Record<string, 'obj' | 'glb' | 'ply'> = {
 
 const VIEWER_MODES: Record<string, 'terrain' | 'pointcloud' | 'geosplatting'> = {
   obj: 'terrain',
-  glb: 'pointcloud',
+  glb: 'terrain',
   ply: 'geosplatting',
 };
 

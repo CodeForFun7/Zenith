@@ -4,7 +4,7 @@ import { useModelStore } from '../../stores/model.store';
 import { useImageStore } from '../../stores/image.store';
 import { useSystemStore } from '../../stores/system.store';
 import { formatSeconds } from '../../utils/format.utils';
-import { Clock, X, Loader2, Sparkles, Cpu, Image as ImageIcon } from 'lucide-react';
+import { Clock, Loader2, Cpu, Image as ImageIcon } from 'lucide-react';
 
 export const GenerationProgress: React.FC = () => {
   const { status, currentStageLabel, progress, cancelGeneration } = useGenerationStore();
@@ -53,27 +53,19 @@ export const GenerationProgress: React.FC = () => {
               </p>
             </div>
           </div>
-          <button
-            onClick={cancelGeneration}
-            className="p-1.5 text-zinc-500 hover:text-white rounded-md hover:bg-zinc-800 border border-transparent hover:border-zinc-700 transition-colors"
-            title="Cancel inference"
-          >
-            <X size={16} />
-          </button>
         </div>
 
         {/* Dynamic Progress Bar */}
-        <div className="space-y-2 p-3.5 rounded-lg bg-zinc-950 border border-zinc-800">
+        <div className="space-y-2 p-3.5 rounded-lg bg-zinc-800 border border-zinc-700/70">
           <div className="flex justify-between items-center text-[12px]">
-            <span className="font-medium text-white flex items-center gap-2">
-              <Sparkles size={13} className="text-zinc-400 animate-pulse" />
+            <span className="font-medium text-white">
               {currentStageLabel || 'Running monocular depth estimation...'}
             </span>
             <span className="text-white font-semibold tabular-nums text-sm">
               {progress}%
             </span>
           </div>
-          <div className="h-2 w-full bg-zinc-800 rounded-full overflow-hidden p-0.5 border border-zinc-700/50">
+          <div className="h-2 w-full bg-zinc-900 rounded-full overflow-hidden p-0.5 border border-zinc-700/50">
             <div
               className="h-full bg-white rounded-full transition-all duration-300 shadow-[0_0_10px_rgba(255,255,255,0.5)]"
               style={{ width: `${Math.max(4, progress)}%` }}
@@ -83,38 +75,38 @@ export const GenerationProgress: React.FC = () => {
 
         {/* Telemetry Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[11px]">
-          <div className="p-2.5 rounded bg-zinc-950 border border-zinc-800/80 flex flex-col">
-            <span className="text-[9px] text-zinc-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+          <div className="p-2.5 rounded-lg bg-zinc-800 border border-zinc-700/70 flex flex-col">
+            <span className="text-[9px] text-zinc-400 uppercase tracking-wider mb-1 flex items-center gap-1">
               <Cpu size={10} /> Model
             </span>
-            <span className="text-zinc-200 truncate font-semibold">
+            <span className="text-zinc-100 truncate font-semibold">
               {model?.displayName || 'Depth Anything V2'}
             </span>
           </div>
 
-          <div className="p-2.5 rounded bg-zinc-950 border border-zinc-800/80 flex flex-col">
-            <span className="text-[9px] text-zinc-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+          <div className="p-2.5 rounded-lg bg-zinc-800 border border-zinc-700/70 flex flex-col">
+            <span className="text-[9px] text-zinc-400 uppercase tracking-wider mb-1 flex items-center gap-1">
               <ImageIcon size={10} /> Target Image
             </span>
-            <span className="text-zinc-200 truncate" title={activeImage?.name}>
+            <span className="text-zinc-100 truncate" title={activeImage?.name}>
               {activeImage?.name || 'Imported Imagery'}
             </span>
           </div>
 
-          <div className="p-2.5 rounded bg-zinc-950 border border-zinc-800/80 flex flex-col">
-            <span className="text-[9px] text-zinc-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+          <div className="p-2.5 rounded-lg bg-zinc-800 border border-zinc-700/70 flex flex-col">
+            <span className="text-[9px] text-zinc-400 uppercase tracking-wider mb-1 flex items-center gap-1">
               <Clock size={10} /> Elapsed
             </span>
-            <span className="text-zinc-200 tabular-nums">
+            <span className="text-zinc-100 tabular-nums">
               {formatSeconds(elapsed)}
             </span>
           </div>
 
-          <div className="p-2.5 rounded bg-zinc-950 border border-zinc-800/80 flex flex-col">
-            <span className="text-[9px] text-zinc-500 uppercase tracking-wider mb-1">
+          <div className="p-2.5 rounded-lg bg-zinc-800 border border-zinc-700/70 flex flex-col">
+            <span className="text-[9px] text-zinc-400 uppercase tracking-wider mb-1">
               Engine
             </span>
-            <span className="text-zinc-200 truncate">
+            <span className="text-zinc-100 truncate">
               {stats.backend === 'CUDA' ? 'GPU (CUDA)' : stats.backend}
             </span>
           </div>
@@ -125,7 +117,7 @@ export const GenerationProgress: React.FC = () => {
           <span>Producing depth.png, terrain.ply, and terrain.glb</span>
           <button
             onClick={cancelGeneration}
-            className="text-[11px] text-zinc-400 hover:text-rose-400 underline decoration-zinc-700 hover:decoration-rose-400 transition-colors"
+            className="text-[11px] text-red-500 font-medium no-underline hover:underline underline-offset-2 cursor-pointer"
           >
             Cancel generation
           </button>

@@ -71,6 +71,24 @@
     background: #394056;
   }
 
+  /* Image gallery thin horizontal scrollbar */
+  .image-gallery-scroll::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  .image-gallery-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .image-gallery-scroll::-webkit-scrollbar-thumb {
+    background: #27272a;
+    border-radius: 4px;
+  }
+
+  .image-gallery-scroll::-webkit-scrollbar-thumb:hover {
+    background: #3f3f46;
+  }
+
   /* Tabular numeric data */
   .font-mono-num, .font-mono, [class*="font-mono"] {
     font-variant-numeric: tabular-nums;

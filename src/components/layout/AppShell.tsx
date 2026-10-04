@@ -42,7 +42,7 @@ export const AppShell: React.FC = () => {
   return (
     <div className="h-screen w-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden font-sans select-none">
       <TopBar />
-      <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden">
+      <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden relative z-0">
         {workspace === 'generator' ? (
           <>
             <Sidebar />

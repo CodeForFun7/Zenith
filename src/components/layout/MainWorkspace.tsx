@@ -11,12 +11,17 @@ import { ViewerTabs } from '../viewer/ViewerTabs';
 import { ThreeCanvas } from '../viewer/ThreeCanvas';
 import { ViewerControls } from '../viewer/ViewerControls';
 
+const MIN_IMAGE_WIDTH_PX = 445;
+const MIN_IMAGE_HEIGHT_PX = 240;
+const MIN_VIEWER_WIDTH_PX = 280;
+const MIN_VIEWER_HEIGHT_PX = 200;
+
 export const MainWorkspace: React.FC = () => {
   const { images, selectedImageId } = useImageStore();
   const { result } = useGenerationStore();
   const { isFullscreen: isViewerFullscreen } = useViewerStore();
   const { splitOrientation, isImagePreviewFullscreen } = useUiStore();
-  const [splitRatio, setSplitRatio] = useState(33);
+  const [splitRatio, setSplitRatio] = useState(37);
   const [isResizing, setIsResizing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -27,10 +32,16 @@ export const MainWorkspace: React.FC = () => {
       let pct: number;
       if (splitOrientation === 'vertical') {
         const relativeX = e.clientX - rect.left;
-        pct = Math.min(70, Math.max(15, (relativeX / rect.width) * 100));
+        const minX = Math.min(MIN_IMAGE_WIDTH_PX, Math.max(100, rect.width - MIN_VIEWER_WIDTH_PX));
+        const maxX = Math.max(minX, rect.width - MIN_VIEWER_WIDTH_PX);
+        const clampedX = Math.max(minX, Math.min(maxX, relativeX));
+        pct = (clampedX / rect.width) * 100;
       } else {
         const relativeY = e.clientY - rect.top;
-        pct = Math.min(70, Math.max(15, (relativeY / rect.height) * 100));
+        const minY = Math.min(MIN_IMAGE_HEIGHT_PX, Math.max(100, rect.height - MIN_VIEWER_HEIGHT_PX));
+        const maxY = Math.max(minY, rect.height - MIN_VIEWER_HEIGHT_PX);
+        const clampedY = Math.max(minY, Math.min(maxY, relativeY));
+        pct = (clampedY / rect.height) * 100;
       }
       setSplitRatio(pct);
     },
@@ -50,15 +61,30 @@ export const MainWorkspace: React.FC = () => {
     };
   }, [isResizing, handleMouseMove, handleMouseUp]);
 
+  const showDivider = !isViewerFullscreen && !isImagePreviewFullscreen;
+
   const ImageSection = (
     <div
+      key="image-section"
       className="flex flex-col min-h-0 min-w-0 overflow-hidden shrink-0"
       style={
         isImagePreviewFullscreen
-          ? { width: '100%', height: '100%', position: 'absolute', inset: 0, zIndex: 40 }
+          ? { width: '100%', height: '100%', position: 'absolute', inset: 0, zIndex: 30 }
+          : isViewerFullscreen
+          ? { visibility: 'hidden', pointerEvents: 'none', position: 'absolute' }
           : splitOrientation === 'vertical'
-          ? { width: `${splitRatio}%`, height: '100%' }
-          : { height: `${splitRatio}%` }
+          ? {
+              width: `${splitRatio}%`,
+              minWidth: `${MIN_IMAGE_WIDTH_PX}px`,
+              maxWidth: `calc(100% - ${MIN_VIEWER_WIDTH_PX}px)`,
+              height: '100%',
+            }
+          : {
+              height: `${splitRatio}%`,
+              minHeight: `${MIN_IMAGE_HEIGHT_PX}px`,
+              maxHeight: `calc(100% - ${MIN_VIEWER_HEIGHT_PX}px)`,
+              width: '100%',
+            }
       }
     >
       {images.length === 0 ? (
@@ -76,8 +102,11 @@ export const MainWorkspace: React.FC = () => {
 
   const Divider = (
     <div
+      key="divider"
       className={`bg-zinc-900 hover:bg-zinc-700 border-zinc-800 transition-colors z-20 shrink-0 flex items-center justify-center ${
-        splitOrientation === 'vertical'
+        !showDivider
+          ? 'hidden'
+          : splitOrientation === 'vertical'
           ? 'w-1 h-full border-x cursor-col-resize'
           : 'h-1 w-full border-y cursor-row-resize'
       }`}
@@ -95,8 +124,15 @@ export const MainWorkspace: React.FC = () => {
 
   const ViewerSection = (
     <div
+      key="viewer-section"
       className="flex-1 flex flex-col min-h-0 min-w-0 relative overflow-hidden bg-zinc-950"
-      style={isViewerFullscreen ? { position: 'absolute', inset: 0, zIndex: 50 } : undefined}
+      style={
+        isViewerFullscreen
+          ? { position: 'absolute', inset: 0, zIndex: 30 }
+          : isImagePreviewFullscreen
+          ? { visibility: 'hidden', pointerEvents: 'none' }
+          : undefined
+      }
     >
       {hasGeneratedModel ? (
         <>
@@ -125,13 +161,13 @@ export const MainWorkspace: React.FC = () => {
   return (
     <main
       ref={containerRef}
-      className={`flex-1 min-w-0 min-h-0 bg-zinc-950 select-none overflow-hidden relative ${
+      className={`flex-1 min-w-0 min-h-0 bg-zinc-950 select-none overflow-hidden relative z-0 ${
         splitOrientation === 'vertical' ? 'flex flex-row' : 'flex flex-col'
       }`}
     >
-      {!isViewerFullscreen && ImageSection}
-      {!isViewerFullscreen && !isImagePreviewFullscreen && Divider}
-      {!isImagePreviewFullscreen && ViewerSection}
+      {ImageSection}
+      {Divider}
+      {ViewerSection}
     </main>
   );
 };

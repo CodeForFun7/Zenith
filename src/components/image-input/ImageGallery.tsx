@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { useImageStore } from '../../stores/image.store';
 import { useUiStore } from '../../stores/ui.store';
 import { ImageCard } from './ImageCard';
@@ -12,7 +12,27 @@ export const ImageGallery: React.FC = () => {
   const { images, selectedImageId, selectImage, removeImage, addImage, clearAllImages } = useImageStore();
   const { addToast } = useUiStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [viewMode, setViewMode] = useState<ImageViewMode>('name');
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (delta !== 0) {
+        e.preventDefault();
+        el.scrollLeft += delta;
+      }
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
+    };
+  }, []);
 
   const handleFiles = async (files: FileList | null) => {
     if (!files) return;
@@ -33,7 +53,10 @@ export const ImageGallery: React.FC = () => {
   };
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 bg-zinc-950 border-b border-zinc-800 shrink-0 select-none overflow-x-auto overflow-y-hidden">
+    <div
+      ref={scrollContainerRef}
+      className="image-gallery-scroll flex items-center gap-2 px-3 py-1.5 bg-zinc-950 border-b border-zinc-800 shrink-0 select-none overflow-x-auto overflow-y-hidden"
+    >
       <input
         id="image-upload-input"
         type="file"

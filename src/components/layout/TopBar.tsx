@@ -53,7 +53,7 @@ export const TopBar: React.FC = () => {
   return (
     <header
       data-tauri-drag-region
-      className="h-9 w-full bg-zinc-950 border-b border-zinc-800 flex items-center justify-between select-none shrink-0 z-40 text-xs px-2"
+      className="h-9 w-full bg-zinc-950 border-b border-zinc-800 flex items-center justify-between select-none shrink-0 relative z-50 text-xs px-2"
       onMouseDown={(e) => {
         const target = e.target as HTMLElement;
         if (target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) {

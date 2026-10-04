@@ -33,7 +33,7 @@ export const GenerationProgress: React.FC = () => {
   const activeImage = images.find((i) => i.id === selectedImageId) || images[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 select-none">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 select-none">
       <div className="w-full max-w-lg bg-zinc-900 border border-zinc-700/80 rounded-xl shadow-2xl p-6 text-xs text-zinc-300 space-y-5">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4">

@@ -3,7 +3,7 @@ import { useGenerationStore } from '../../stores/generation.store';
 import { useImageStore } from '../../stores/image.store';
 import { useModelStore } from '../../stores/model.store';
 import { useUiStore } from '../../stores/ui.store';
-import { Play, Loader2, Check } from 'lucide-react';
+import { Play, Loader2 } from 'lucide-react';
 
 export const GenerateButton: React.FC = () => {
   const { status, progress, startGeneration, cancelGeneration, result } = useGenerationStore();
@@ -70,11 +70,10 @@ export const GenerateButton: React.FC = () => {
     return (
       <button
         onClick={handleClick}
-        className="h-7 px-3 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 font-medium text-xs flex items-center gap-1.5 transition-all select-none"
+        className="h-7 px-3 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 font-medium text-xs flex items-center gap-1.5 transition-all select-none cursor-pointer"
       >
-        <Check size={12} className="text-zinc-300" />
-        <span>Generated</span>
-        <span className="text-[10px] text-zinc-500 ml-1">Re-run</span>
+        <Play size={11} className="fill-current text-zinc-300" />
+        <span>Re-generate</span>
       </button>
     );
   }

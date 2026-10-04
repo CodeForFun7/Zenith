@@ -484,7 +484,7 @@ interface TeleportState {
   endTarget: THREE.Vector3;
 }
 
-export const ThreeCanvas: React.FC = () => {
+const ThreeCanvasComponent: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const { settings, resetCameraCounter, loadedFilePath, setFlySpeed } = useViewerStore();
   const { selectedFilePath } = useRendererStore();
@@ -632,6 +632,10 @@ export const ThreeCanvas: React.FC = () => {
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
+      if (useUiStore.getState().isImagePreviewFullscreen) {
+        lastTime = performance.now();
+        return;
+      }
       const now = performance.now();
       const delta = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
@@ -1390,3 +1394,5 @@ export const ThreeCanvas: React.FC = () => {
     </div>
   );
 };
+
+export const ThreeCanvas = React.memo(ThreeCanvasComponent);

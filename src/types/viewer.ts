@@ -22,7 +22,6 @@ export interface ViewerSettings {
   showAxes: boolean;
   enableLighting: boolean;
   sunPosition: [number, number, number];
-  cameraProjection: 'perspective' | 'orthographic';
   
   // Relief and Mesh parameters
   reliefScale: number; // 0.1 to 5.0

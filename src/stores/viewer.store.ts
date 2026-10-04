@@ -17,7 +17,6 @@ interface ViewerState {
   toggleWireframe: () => void;
   toggleGrid: () => void;
   toggleLighting: () => void;
-  setCameraProjection: (proj: 'perspective' | 'orthographic') => void;
   setReliefScale: (scale: number) => void;
   setStlThickness: (baseMm: number, maxReliefMm: number) => void;
   setTerrainShading: (shading: TerrainShading) => void;
@@ -38,7 +37,6 @@ export const useViewerStore = create<ViewerState>((set) => ({
     showAxes: false,
     enableLighting: true,
     sunPosition: [100, 150, 100],
-    cameraProjection: 'perspective',
 
     reliefScale: 1.8,
     stlBaseThickness: 3.5, // mm
@@ -61,14 +59,24 @@ export const useViewerStore = create<ViewerState>((set) => ({
 
   setMode: (mode) => {
     set((state) => ({
-      settings: { ...state.settings, mode },
+      settings: {
+        ...state.settings,
+        mode,
+        navigationMode: mode === 'pointcloud' ? 'orbit' : state.settings.navigationMode,
+      },
     }));
   },
 
   setNavigationMode: (navigationMode) => {
-    set((state) => ({
-      settings: { ...state.settings, navigationMode },
-    }));
+    set((state) => {
+      // In point cloud mode, only orbit navigation is supported
+      if (state.settings.mode === 'pointcloud' && navigationMode !== 'orbit') {
+        return state;
+      }
+      return {
+        settings: { ...state.settings, navigationMode },
+      };
+    });
   },
 
   setFlySpeed: (flySpeed) => {
@@ -84,9 +92,15 @@ export const useViewerStore = create<ViewerState>((set) => ({
   },
 
   toggleWireframe: () => {
-    set((state) => ({
-      settings: { ...state.settings, showWireframe: !state.settings.showWireframe },
-    }));
+    set((state) => {
+      // In point cloud mode, wireframe does not apply
+      if (state.settings.mode === 'pointcloud') {
+        return state;
+      }
+      return {
+        settings: { ...state.settings, showWireframe: !state.settings.showWireframe },
+      };
+    });
   },
 
   toggleGrid: () => {
@@ -98,12 +112,6 @@ export const useViewerStore = create<ViewerState>((set) => ({
   toggleLighting: () => {
     set((state) => ({
       settings: { ...state.settings, enableLighting: !state.settings.enableLighting },
-    }));
-  },
-
-  setCameraProjection: (proj) => {
-    set((state) => ({
-      settings: { ...state.settings, cameraProjection: proj },
     }));
   },
 

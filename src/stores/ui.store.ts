@@ -24,6 +24,7 @@ interface UiState {
   isModelManagerModalOpen: boolean;
   isSettingsModalOpen: boolean;
   isShortcutsModalOpen: boolean;
+  isNavigationGuideOpen: boolean;
   isAboutModalOpen: boolean;
   toasts: ToastMessage[];
 
@@ -43,6 +44,7 @@ interface UiState {
   setModelManagerModalOpen: (open: boolean) => void;
   setSettingsModalOpen: (open: boolean) => void;
   setShortcutsModalOpen: (open: boolean) => void;
+  setNavigationGuideOpen: (open: boolean) => void;
   setAboutModalOpen: (open: boolean) => void;
   addToast: (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
   removeToast: (id: string) => void;
@@ -62,6 +64,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   isModelManagerModalOpen: false,
   isSettingsModalOpen: false,
   isShortcutsModalOpen: false,
+  isNavigationGuideOpen: false,
   isAboutModalOpen: false,
   toasts: [],
 
@@ -153,6 +156,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   setModelManagerModalOpen: (open) => set({ isModelManagerModalOpen: open }),
   setSettingsModalOpen: (open) => set({ isSettingsModalOpen: open }),
   setShortcutsModalOpen: (open) => set({ isShortcutsModalOpen: open }),
+  setNavigationGuideOpen: (open) => set({ isNavigationGuideOpen: open }),
   setAboutModalOpen: (open) => set({ isAboutModalOpen: open }),
 
   addToast: (message, type = 'info') => {

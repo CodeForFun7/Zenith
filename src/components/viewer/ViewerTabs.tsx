@@ -14,7 +14,7 @@ export const ViewerTabs: React.FC = () => {
   const { setExportModalOpen, workspace } = useUiStore();
 
   const allTabs: { id: ViewerMode; label: string; icon: React.ReactNode }[] = [
-    { id: 'terrain',    label: '3D Render',   icon: <Box size={12} /> },
+    { id: 'terrain',    label: '3D Terrain',  icon: <Box size={12} /> },
     { id: 'pointcloud', label: 'Point Cloud', icon: <Waypoints size={12} /> },
   ];
 

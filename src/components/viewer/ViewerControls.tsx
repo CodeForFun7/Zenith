@@ -35,7 +35,7 @@ export const ViewerControls: React.FC = () => {
   const { workspace } = useUiStore();
 
   const btnBase = 'p-1.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors flex items-center gap-1 text-[11px]';
-  const btnActive = 'p-1.5 rounded text-sky-400 bg-zinc-800/90 font-medium transition-colors flex items-center gap-1 text-[11px] border border-sky-500/30';
+  const btnActive = 'p-1.5 rounded text-white bg-zinc-800 border border-zinc-600 font-medium transition-colors flex items-center gap-1 text-[11px]';
   const divider = <div className="h-4 w-px bg-zinc-800 shrink-0" />;
 
   const activeExt = (loadedFilePath || selectedFilePath)?.split('.').pop()?.toLowerCase() ?? '';
@@ -44,31 +44,17 @@ export const ViewerControls: React.FC = () => {
     ? (isGlb && settings.mode === 'pointcloud')
     : settings.mode === 'pointcloud';
 
-  const navModes: { id: NavigationMode; label: string; icon: React.ReactNode; tooltip: string }[] = [
-    { id: 'orbit', label: 'Orbit', icon: <Orbit size={13} />, tooltip: 'Orbit Mode (Inspect & Rotate)' },
-    { id: 'fly', label: 'Fly', icon: <Compass size={13} />, tooltip: 'Flythrough Mode (WASD + Drag to Look)' },
-    { id: 'street', label: 'Street', icon: <Footprints size={13} />, tooltip: 'Google Street View (Walk & Click-to-Move)' },
-  ];
+  const navModes: { id: NavigationMode; label: string; icon: React.ReactNode; tooltip: string }[] =
+    settings.mode === 'pointcloud'
+      ? [{ id: 'orbit', label: 'Orbit', icon: <Orbit size={13} />, tooltip: 'Orbit Mode (Inspect & Rotate)' }]
+      : [
+          { id: 'orbit', label: 'Orbit', icon: <Orbit size={13} />, tooltip: 'Orbit Mode (Inspect & Rotate)' },
+          { id: 'fly', label: 'Fly', icon: <Compass size={13} />, tooltip: 'Flythrough Mode (WASD + Drag to Look)' },
+          { id: 'street', label: 'Street', icon: <Footprints size={13} />, tooltip: 'Google Street View (Walk & Click-to-Move)' },
+        ];
 
   return (
     <div className="absolute bottom-4 left-4 z-20 flex flex-col gap-1.5 select-none">
-      {/* Navigation Helper Pill */}
-      {(settings.navigationMode === 'fly' || settings.navigationMode === 'street') && (
-        <div className="self-start px-2 py-0.5 rounded-full bg-zinc-950/85 backdrop-blur-md border border-sky-500/30 text-[10px] text-zinc-300 shadow-lg flex items-center gap-2">
-          <span className="text-sky-400 font-semibold uppercase tracking-wider text-[9px]">
-            {settings.navigationMode === 'street' ? 'Street View' : 'Flythrough'}
-          </span>
-          <span className="text-zinc-500">•</span>
-          <span>WASD to move</span>
-          <span className="text-zinc-500">•</span>
-          <span>Drag to look 360°</span>
-          <span className="text-zinc-500">•</span>
-          <span className="text-sky-300">2x Click: Teleport</span>
-          <span className="text-zinc-500">•</span>
-          <span>Shift: Boost</span>
-        </div>
-      )}
-
       {/* Main Control Bar */}
       <div className="flex items-center gap-1.5 p-1 rounded-lg bg-zinc-950/90 backdrop-blur-md border border-zinc-800 shadow-2xl">
         {/* Reset Camera */}
@@ -106,10 +92,10 @@ export const ViewerControls: React.FC = () => {
                 step="0.2"
                 value={settings.flySpeed}
                 onChange={(e) => setFlySpeed(parseFloat(e.target.value))}
-                className="w-14 h-1 bg-zinc-700 rounded appearance-none cursor-pointer accent-sky-400"
+                className="w-14 h-1 bg-zinc-700 rounded appearance-none cursor-pointer accent-white"
                 title={`Speed: ${settings.flySpeed.toFixed(1)}x (Scroll wheel also adjusts speed)`}
               />
-              <span className="text-[10px] text-sky-400 font-semibold w-7 tabular-nums">
+              <span className="text-[10px] text-white font-semibold w-7 tabular-nums">
                 {settings.flySpeed.toFixed(1)}x
               </span>
             </div>
@@ -123,14 +109,16 @@ export const ViewerControls: React.FC = () => {
           <Grid size={13} />
         </button>
 
-        {/* Toggle Wireframe */}
-        <button
-          onClick={toggleWireframe}
-          title="Toggle Wireframe (M)"
-          className={settings.showWireframe ? btnActive : btnBase}
-        >
-          <Box size={13} />
-        </button>
+        {/* Toggle Wireframe (Hidden in Point Cloud mode) */}
+        {settings.mode !== 'pointcloud' && (
+          <button
+            onClick={toggleWireframe}
+            title="Toggle Wireframe (M)"
+            className={settings.showWireframe ? btnActive : btnBase}
+          >
+            <Box size={13} />
+          </button>
+        )}
 
         {/* Toggle Flat / Smooth Shading */}
         <button

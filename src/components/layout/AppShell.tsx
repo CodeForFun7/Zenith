@@ -9,6 +9,7 @@ import { ModelManagerModal } from '../models/ModelManagerModal';
 import { ExportDialog } from '../export/ExportDialog';
 import { SettingsModal } from '../settings/SettingsModal';
 import { ShortcutsModal } from '../settings/ShortcutsModal';
+import { NavigationGuideModal } from '../settings/NavigationGuideModal';
 import { AboutModal } from '../settings/AboutModal';
 import { useGenerationStore } from '../../stores/generation.store';
 import { useViewerStore } from '../../stores/viewer.store';
@@ -28,7 +29,13 @@ export const AppShell: React.FC = () => {
       if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
       const key = e.key.toLowerCase();
       const code = e.code;
-      if (e.key === ' ' && !e.repeat) { e.preventDefault(); startGeneration(); }
+      const navMode = useViewerStore.getState().settings.navigationMode;
+      if (e.key === ' ' && !e.repeat) {
+        if (navMode === 'orbit') {
+          e.preventDefault();
+          startGeneration();
+        }
+      }
       else if (key === 'r' || code === 'KeyR') resetCamera();
       else if (key === 'g' || code === 'KeyG') toggleGrid();
       else if (key === 'm' || code === 'KeyM') toggleWireframe();
@@ -59,6 +66,7 @@ export const AppShell: React.FC = () => {
       <ExportDialog />
       <SettingsModal />
       <ShortcutsModal />
+      <NavigationGuideModal />
       <AboutModal />
       <ToastContainer />
     </div>

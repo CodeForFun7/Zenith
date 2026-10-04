@@ -507,7 +507,6 @@ const ThreeCanvasComponent: React.FC = () => {
   const controlsRef = useRef<OrbitControls | null>(null);
   const gridRef = useRef<THREE.GridHelper | null>(null);
   const dirLightRef = useRef<THREE.DirectionalLight | null>(null);
-  const reticleRef = useRef<THREE.Mesh | null>(null);
 
   // Mesh and viewer objects
   const terrainMeshRef = useRef<THREE.Mesh | null>(null);
@@ -543,6 +542,7 @@ const ThreeCanvasComponent: React.FC = () => {
   const sharedRayOrigin = useRef(new THREE.Vector3());
   const sharedDownDir = useRef(new THREE.Vector3(0, -1, 0));
   const groundClampFrameSkip = useRef(0);
+  const targetGroundYRef = useRef(0);
 
   // Mutable nav state snapshot updated by useEffect, read by the animation loop
   // without calling useViewerStore.getState() every frame
@@ -606,22 +606,6 @@ const ThreeCanvasComponent: React.FC = () => {
     scene.add(grid);
     gridRef.current = grid;
 
-    // Street View / Click-to-Move Reticle Indicator
-    const reticleGeo = new THREE.RingGeometry(0.8, 1.15, 32);
-    reticleGeo.rotateX(-Math.PI / 2);
-    const reticleMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.85,
-      depthTest: false,
-    });
-    const reticle = new THREE.Mesh(reticleGeo, reticleMat);
-    reticle.renderOrder = 9999;
-    reticle.visible = false;
-    scene.add(reticle);
-    reticleRef.current = reticle;
-
     // Animation & Locomotion Loop
     let animId: number;
     let lastTime = performance.now();
@@ -636,7 +620,8 @@ const ThreeCanvasComponent: React.FC = () => {
       const delta = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
 
-      const { navigationMode: navMode, flySpeed } = navStateRef.current;
+      const { navigationMode: rawNavMode, flySpeed } = navStateRef.current;
+      const navMode = settings.mode === 'pointcloud' ? 'orbit' : rawNavMode;
 
       // 1. Teleportation / Camera fly-in animation
       if (teleportRef.current.isTeleporting) {
@@ -666,29 +651,43 @@ const ThreeCanvasComponent: React.FC = () => {
       // 2. First-Person Fly & Street View Locomotion
       else if (navMode === 'fly' || navMode === 'street') {
         const keys = keysPressed.current;
-        const isShift = keys['ShiftLeft'] || keys['ShiftRight'];
-        const baseSpeed = (navMode === 'street' ? 12 : 24) * (flySpeed || 1.0);
-        const moveSpeed = (isShift ? 2.5 : 1.0) * baseSpeed;
+        const moveSpeed = (navMode === 'street' ? 12 : 24) * (flySpeed || 1.0);
 
         const forward = sharedForward.current.set(0, 0, -1).applyQuaternion(camera.quaternion);
         const right = sharedRight.current.set(1, 0, 0).applyQuaternion(camera.quaternion);
 
         if (navMode === 'street') {
           forward.y = 0;
-          forward.normalize();
+          if (forward.lengthSq() > 0.0001) {
+            forward.normalize();
+          } else {
+            forward.set(-Math.sin(eulerRef.current.y), 0, -Math.cos(eulerRef.current.y)).normalize();
+          }
+
           right.y = 0;
-          right.normalize();
+          if (right.lengthSq() > 0.0001) {
+            right.normalize();
+          } else {
+            right.set(Math.cos(eulerRef.current.y), 0, -Math.sin(eulerRef.current.y)).normalize();
+          }
         }
 
         const move = sharedMove.current.set(0, 0, 0);
-        if (keys['KeyW'] || keys['ArrowUp']) move.add(forward);
-        if (keys['KeyS'] || keys['ArrowDown']) move.sub(forward);
-        if (keys['KeyD'] || keys['ArrowRight']) move.add(right);
-        if (keys['KeyA'] || keys['ArrowLeft']) move.sub(right);
+        const isForward = Boolean(keys['KeyW'] || keys['w'] || keys['ArrowUp']);
+        const isBackward = Boolean(keys['KeyS'] || keys['s'] || keys['ArrowDown']);
+        const isLeft = Boolean(keys['KeyA'] || keys['a'] || keys['ArrowLeft']);
+        const isRight = Boolean(keys['KeyD'] || keys['d'] || keys['ArrowRight']);
+
+        if (isForward) move.add(forward);
+        if (isBackward) move.sub(forward);
+        if (isRight) move.add(right);
+        if (isLeft) move.sub(right);
 
         if (navMode === 'fly') {
-          if (keys['KeyE'] || keys['Space']) move.y += 1;
-          if (keys['KeyQ']) move.y -= 1;
+          const isUp = Boolean(keys['KeyE'] || keys['e'] || keys['Space'] || keys[' ']);
+          const isDown = Boolean(keys['KeyQ'] || keys['q']);
+          if (isUp) move.y += 1;
+          if (isDown) move.y -= 1;
         }
 
         if (move.lengthSq() > 0) {
@@ -697,29 +696,44 @@ const ThreeCanvasComponent: React.FC = () => {
           controls.target.copy(camera.position).addScaledVector(forward, 25);
         }
 
-        // Street View: ground-clamping, throttled to every 4th frame to avoid lag
+        // Street View: ground-clamping, throttled raycast + smooth per-frame lerp
         if (navMode === 'street') {
           groundClampFrameSkip.current++;
-          if (groundClampFrameSkip.current >= 4) {
+          if (groundClampFrameSkip.current >= 3) {
             groundClampFrameSkip.current = 0;
-
-            const rayOrigin = sharedRayOrigin.current.copy(camera.position);
-            rayOrigin.y += 35;
-            sharedRaycaster.current.set(rayOrigin, sharedDownDir.current);
 
             const targets: THREE.Object3D[] = [];
             if (customModelRef.current) targets.push(customModelRef.current);
             if (terrainMeshRef.current) targets.push(terrainMeshRef.current);
 
             if (targets.length > 0) {
+              const rayOrigin = sharedRayOrigin.current.set(
+                camera.position.x,
+                Math.max(camera.position.y + 40, 100),
+                camera.position.z
+              );
+              sharedRaycaster.current.set(rayOrigin, sharedDownDir.current);
               const hits = sharedRaycaster.current.intersectObjects(targets, true);
+
               if (hits.length > 0) {
-                const groundY = hits[0].point.y;
-                const targetEyeY = groundY + 2.2;
-                camera.position.y += (targetEyeY - camera.position.y) * 0.25;
+                let bestHit = hits[0];
+                for (const hit of hits) {
+                  if (hit.point.y <= camera.position.y + 3.0) {
+                    bestHit = hit;
+                    break;
+                  }
+                }
+                targetGroundYRef.current = bestHit.point.y;
+              } else {
+                targetGroundYRef.current = 0;
               }
             }
           }
+
+          // Smooth height adjustment on every single frame
+          const targetEyeY = targetGroundYRef.current + 2.2;
+          const heightLerp = 1 - Math.exp(-12 * delta);
+          camera.position.y += (targetEyeY - camera.position.y) * heightLerp;
         }
       } else {
         // Orbit mode default update
@@ -743,23 +757,40 @@ const ThreeCanvasComponent: React.FC = () => {
     });
     resizeObserver.observe(containerRef.current);
 
-    // Global Keyboard Listeners for Locomotion
+    // Global Keyboard & Focus Listeners for Locomotion
     const handleKeyDown = (e: KeyboardEvent) => {
       if (['input', 'textarea'].includes((e.target as HTMLElement)?.tagName?.toLowerCase())) return;
-      keysPressed.current[e.code] = true;
+      if (e.code) keysPressed.current[e.code] = true;
+      if (e.key) keysPressed.current[e.key.toLowerCase()] = true;
     };
     const handleKeyUp = (e: KeyboardEvent) => {
-      keysPressed.current[e.code] = false;
+      if (e.code) keysPressed.current[e.code] = false;
+      if (e.key) keysPressed.current[e.key.toLowerCase()] = false;
+    };
+    const clearKeys = () => {
+      keysPressed.current = {};
+      isDraggingRef.current = false;
     };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', clearKeys);
+    window.addEventListener('focus', clearKeys);
+    window.addEventListener('contextmenu', clearKeys);
+    const handleVisibility = () => {
+      if (document.hidden) clearKeys();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelAnimationFrame(animId);
       resizeObserver.disconnect();
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', clearKeys);
+      window.removeEventListener('focus', clearKeys);
+      window.removeEventListener('contextmenu', clearKeys);
+      document.removeEventListener('visibilitychange', handleVisibility);
       renderer.dispose();
       controls.dispose();
     };
@@ -768,16 +799,35 @@ const ThreeCanvasComponent: React.FC = () => {
   // Sync navigation mode with OrbitControls and navStateRef
   useEffect(() => {
     navStateRef.current = { navigationMode: settings.navigationMode, flySpeed: settings.flySpeed };
+    keysPressed.current = {};
+    isDraggingRef.current = false;
+
     if (controlsRef.current && cameraRef.current) {
       if (settings.navigationMode === 'orbit') {
         controlsRef.current.enabled = true;
       } else {
         controlsRef.current.enabled = false;
         eulerRef.current.setFromQuaternion(cameraRef.current.quaternion, 'YXZ');
+
+        // When entering Street mode, clamp pitch to a comfortable horizontal eye level
+        if (settings.navigationMode === 'street') {
+          eulerRef.current.x = Math.max(-0.4, Math.min(0.4, eulerRef.current.x));
+          cameraRef.current.quaternion.setFromEuler(eulerRef.current);
+
+          const targets: THREE.Object3D[] = [];
+          if (customModelRef.current) targets.push(customModelRef.current);
+          if (terrainMeshRef.current) targets.push(terrainMeshRef.current);
+
+          if (targets.length > 0) {
+            const rayOrigin = new THREE.Vector3(cameraRef.current.position.x, 100, cameraRef.current.position.z);
+            sharedRaycaster.current.set(rayOrigin, sharedDownDir.current);
+            const hits = sharedRaycaster.current.intersectObjects(targets, true);
+            const groundY = hits.length > 0 ? hits[0].point.y : 0;
+            targetGroundYRef.current = groundY;
+            cameraRef.current.position.y = groundY + 2.2;
+          }
+        }
       }
-    }
-    if (reticleRef.current) {
-      reticleRef.current.visible = false;
     }
   }, [settings.navigationMode, settings.flySpeed]);
 
@@ -1287,15 +1337,15 @@ const ThreeCanvasComponent: React.FC = () => {
   }, []);
 
   // Pointer event handlers for Flythrough / Street View
-  const handlePointerDown = (e: React.PointerEvent) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (settings.navigationMode !== 'orbit') {
       isDraggingRef.current = true;
       prevPointerRef.current = { x: e.clientX, y: e.clientY };
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch (_) {}
     }
   };
-
-  const lastReticleRaycast = useRef(0);
-  const reticleUpVector = useRef(new THREE.Vector3(0, 1, 0));
 
   const handlePointerMove = (e: React.PointerEvent) => {
     if (isDraggingRef.current && settings.navigationMode !== 'orbit' && cameraRef.current) {
@@ -1308,26 +1358,17 @@ const ThreeCanvasComponent: React.FC = () => {
       eulerRef.current.x = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, eulerRef.current.x - deltaY * sensitivity));
       cameraRef.current.quaternion.setFromEuler(eulerRef.current);
     }
-
-    // Update ground reticle on hover — throttled to max once per 80ms
-    if (reticleRef.current && (settings.navigationMode === 'street' || settings.navigationMode === 'fly')) {
-      const now = performance.now();
-      if (now - lastReticleRaycast.current < 80) return;
-      lastReticleRaycast.current = now;
-
-      const hit = raycastSurface(e.clientX, e.clientY);
-      if (hit && hit.face) {
-        reticleRef.current.position.copy(hit.point).addScaledVector(hit.face.normal, 0.08);
-        reticleRef.current.quaternion.setFromUnitVectors(reticleUpVector.current, hit.face.normal);
-        reticleRef.current.visible = true;
-      } else {
-        reticleRef.current.visible = false;
-      }
-    }
   };
 
-  const handlePointerUp = () => {
-    isDraggingRef.current = false;
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isDraggingRef.current) {
+      isDraggingRef.current = false;
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch (_) {}
+    }
   };
 
   // Double-Click Teleportation (Google Street View / Earth style fly-to)
@@ -1368,15 +1409,18 @@ const ThreeCanvasComponent: React.FC = () => {
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerUp}
         onDoubleClick={handleDoubleClick}
         onWheel={handleWheel}
         tabIndex={0}
+        onBlur={() => {
+          keysPressed.current = {};
+          isDraggingRef.current = false;
+        }}
         className={`w-full h-full outline-none ${
-          settings.navigationMode === 'street'
+          settings.navigationMode === 'street' || settings.navigationMode === 'fly'
             ? 'cursor-crosshair'
-            : settings.navigationMode === 'fly'
-            ? 'cursor-move'
             : 'cursor-grab active:cursor-grabbing'
         }`}
       />

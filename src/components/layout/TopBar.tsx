@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Minus, Square, X, FolderOpen, Save, FilePlus, Download, RefreshCw, Layers, Sliders, Info, Keyboard, Cpu, FolderTree } from 'lucide-react';
+import { Minus, Square, X, FolderOpen, Save, FilePlus, Download, RefreshCw, Layers, Sliders, Info, Keyboard, Cpu, FolderTree, Compass } from 'lucide-react';
 import { minimizeWindow, toggleMaximizeWindow, closeWindow, startDragging } from '../../services/tauri.service';
 import { useUiStore } from '../../stores/ui.store';
 import { useViewerStore } from '../../stores/viewer.store';
@@ -14,6 +14,7 @@ export const TopBar: React.FC = () => {
     setModelManagerModalOpen,
     setSettingsModalOpen,
     setShortcutsModalOpen,
+    setNavigationGuideOpen,
     setAboutModalOpen,
     addToast,
     setWorkspace,
@@ -225,6 +226,12 @@ export const TopBar: React.FC = () => {
                   className={menuItemClass}
                 >
                   <Sliders size={13} className="text-zinc-500" /> Preferences
+                </button>
+                <button
+                  onClick={() => { setNavigationGuideOpen(true); setOpenMenu(null); }}
+                  className={menuItemClass}
+                >
+                  <Compass size={13} className="text-zinc-500" /> Navigation Guide
                 </button>
                 <button
                   onClick={() => { setShortcutsModalOpen(true); setOpenMenu(null); }}

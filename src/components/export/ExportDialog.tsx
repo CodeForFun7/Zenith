@@ -11,10 +11,10 @@ import { Button } from '../ui/Button';
 import { Download, Box, Cloud, FolderOpen, CheckSquare, Square, Image as ImageIcon } from 'lucide-react';
 
 const ALL_FORMATS: { format: ExportFormat; label: string; category: string; icon: React.ReactNode }[] = [
-  { format: 'glb', label: '.glb', category: '3D Mesh', icon: <Box size={12} /> },
-  { format: 'gltf', label: '.gltf', category: '3D Mesh', icon: <Box size={12} /> },
-  { format: 'obj', label: '.obj', category: '3D Mesh', icon: <Box size={12} /> },
-  { format: 'stl', label: '.stl', category: '3D Mesh', icon: <Box size={12} /> },
+  { format: 'glb', label: '.glb', category: '3D Model', icon: <Box size={12} /> },
+  { format: 'gltf', label: '.gltf', category: '3D Model', icon: <Box size={12} /> },
+  { format: 'obj', label: '.obj', category: '3D Model', icon: <Box size={12} /> },
+  { format: 'stl', label: '.stl', category: '3D Model', icon: <Box size={12} /> },
   { format: 'ply', label: '.ply', category: 'Point Cloud', icon: <Cloud size={12} /> },
   { format: 'xyz', label: '.xyz', category: 'Point Cloud', icon: <Cloud size={12} /> },
   { format: 'png', label: '.png', category: 'Depth Map', icon: <ImageIcon size={12} /> },

@@ -26,14 +26,16 @@ export const AppShell: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
+      const key = e.key.toLowerCase();
+      const code = e.code;
       if (e.key === ' ' && !e.repeat) { e.preventDefault(); startGeneration(); }
-      else if (e.key === 'r' || e.key === 'R') resetCamera();
-      else if (e.key === 'g' || e.key === 'G') toggleGrid();
-      else if (e.key === 'w' || e.key === 'W') toggleWireframe();
-      else if (e.key === 'l' || e.key === 'L') toggleLighting();
-      else if ((e.key === 'f' || e.key === 'F') && workspace !== 'renderer') toggleFullscreen();
+      else if (key === 'r' || code === 'KeyR') resetCamera();
+      else if (key === 'g' || code === 'KeyG') toggleGrid();
+      else if (key === 'm' || code === 'KeyM') toggleWireframe();
+      else if (key === 'l' || code === 'KeyL') toggleLighting();
+      else if ((key === 'f' || code === 'KeyF') && workspace !== 'renderer') toggleFullscreen();
       else if (e.key === '?' || (e.ctrlKey && e.key === '/')) setShortcutsModalOpen(true);
-      else if (e.ctrlKey && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); setExportModalOpen(true); }
+      else if (e.ctrlKey && (key === 'e' || code === 'KeyE')) { e.preventDefault(); setExportModalOpen(true); }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);

@@ -207,8 +207,6 @@ function triangulatePointsToMesh(
   }
 
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
   return mesh;
 }
 
@@ -573,8 +571,7 @@ const ThreeCanvasComponent: React.FC = () => {
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = false;
     rendererRef.current = renderer;
 
     containerRef.current.replaceChildren(renderer.domElement);
@@ -593,7 +590,6 @@ const ThreeCanvasComponent: React.FC = () => {
 
     const dirLight = new THREE.DirectionalLight(0xfff8e7, 1.3);
     dirLight.position.set(100, 150, 100);
-    dirLight.castShadow = true;
     scene.add(dirLight);
     dirLightRef.current = dirLight;
 
@@ -932,8 +928,6 @@ const ThreeCanvasComponent: React.FC = () => {
     }
 
     const terrainMesh = new THREE.Mesh(geometry, material);
-    terrainMesh.castShadow = true;
-    terrainMesh.receiveShadow = true;
     terrainMeshRef.current = terrainMesh;
 
     // 2. BASE FLOOR BOX
@@ -945,7 +939,6 @@ const ThreeCanvasComponent: React.FC = () => {
       wireframe: settings.showWireframe,
     });
     const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-    baseMesh.receiveShadow = true;
     baseMeshRef.current = baseMesh;
 
     // 3. POINT CLOUD
@@ -1028,8 +1021,6 @@ const ThreeCanvasComponent: React.FC = () => {
             obj.traverse((child) => {
               if ((child as THREE.Mesh).isMesh) {
                 const mesh = child as THREE.Mesh;
-                mesh.castShadow = true;
-                mesh.receiveShadow = true;
                 mesh.material = new THREE.MeshStandardMaterial({
                   color: 0x9ca3af,
                   roughness: 0.6,
@@ -1055,8 +1046,6 @@ const ThreeCanvasComponent: React.FC = () => {
                     if ((child as THREE.Mesh).isMesh) {
                       hasMesh = true;
                       const mesh = child as THREE.Mesh;
-                      mesh.castShadow = true;
-                      mesh.receiveShadow = true;
                       if (!mesh.geometry.attributes.normal) {
                         mesh.geometry.computeVertexNormals();
                       }

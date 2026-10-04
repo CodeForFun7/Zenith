@@ -10,7 +10,7 @@ export const ShortcutsModal: React.FC = () => {
     { key: 'Space / Enter', desc: 'Trigger 3D Terrain Generation' },
     { key: 'R', desc: 'Reset 3D Viewport Camera' },
     { key: 'G', desc: 'Toggle Ground Elevation Grid' },
-    { key: 'W', desc: 'Toggle Triangle Wireframe Overlay' },
+    { key: 'M', desc: 'Toggle Triangle Wireframe Overlay' },
     { key: 'L', desc: 'Toggle Sun Directional Lighting' },
     { key: 'P', desc: 'Toggle Perspective / Orthographic Camera' },
     { key: 'F', desc: 'Toggle Viewport Fullscreen' },

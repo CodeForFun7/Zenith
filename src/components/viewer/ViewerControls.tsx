@@ -126,7 +126,7 @@ export const ViewerControls: React.FC = () => {
         {/* Toggle Wireframe */}
         <button
           onClick={toggleWireframe}
-          title="Toggle Wireframe (W)"
+          title="Toggle Wireframe (M)"
           className={settings.showWireframe ? btnActive : btnBase}
         >
           <Box size={13} />
